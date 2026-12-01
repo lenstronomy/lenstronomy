@@ -97,8 +97,8 @@ class NFWMC(LensProfileBase):
 
         :param x: angular position
         :param y: angular position
-        :param Rs: angular turn over point
-        :param alpha_Rs: deflection at Rs
+        :param logM: log10 mass in M200 stellar masses
+        :param concentration: halo concentration c = r_200 / r_s
         :param center_x: center of halo
         :param center_y: center of halo
         :return:

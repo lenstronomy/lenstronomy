@@ -54,8 +54,8 @@ class NFWMCEllipsePotential(NFWMC):
 
         :param x: angular position
         :param y: angular position
-        :param Rs: angular turn over point
-        :param alpha_Rs: deflection at Rs
+        :param logM: log10 mass in M200 stellar masses
+        :param concentration: halo concentration c = r_200 / r_s
         :param e1: eccentricity component in x-direction
         :param e2: eccentricity component in y-direction
         :param center_x: center of halo
@@ -79,8 +79,8 @@ class NFWMCEllipsePotential(NFWMC):
 
         :param x: angular position
         :param y: angular position
-        :param Rs: angular turn over point
-        :param alpha_Rs: deflection at Rs
+        :param logM: log10 mass in M200 stellar masses
+        :param concentration: halo concentration c = r_200 / r_s
         :param e1: eccentricity component in x-direction
         :param e2: eccentricity component in y-direction
         :param center_x: center of halo
@@ -95,8 +95,8 @@ class NFWMCEllipsePotential(NFWMC):
 
         :param x: angular position
         :param y: angular position
-        :param Rs: angular turn over point
-        :param alpha_Rs: deflection at Rs
+        :param logM: log10 mass in M200 stellar masses
+        :param concentration: halo concentration c = r_200 / r_s
         :param e1: eccentricity component in x-direction
         :param e2: eccentricity component in y-direction
         :param center_x: center of halo

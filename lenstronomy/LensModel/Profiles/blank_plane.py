@@ -26,8 +26,6 @@ class BlankPlane(LensProfileBase):
 
         :param x: coordinate in image plane (angle)
         :param y: coordinate in image plane (angle)
-        :param alpha_x: shift in x-direction (angle)
-        :param alpha_y: shift in y-direction (angle)
         :return: deflection in x- and y-direction
         """
         return np.zeros_like(x), np.zeros_like(x)
@@ -37,8 +35,6 @@ class BlankPlane(LensProfileBase):
 
         :param x: coordinate in image plane (angle)
         :param y: coordinate in image plane (angle)
-        :param alpha_x: shift in x-direction (angle)
-        :param alpha_y: shift in y-direction (angle)
         :return: hessian elements f_xx, f_xy, f_yx, f_yy
         """
         return np.zeros_like(x), np.zeros_like(x), np.zeros_like(x), np.zeros_like(x)

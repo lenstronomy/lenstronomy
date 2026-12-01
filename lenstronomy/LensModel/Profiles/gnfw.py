@@ -48,7 +48,7 @@ class GNFW(LensProfileBase):
     def __init__(self, trapezoidal_integration=False, integration_steps=1000):
         """
 
-        :param trapezoidal_integrate: bool, if True, the numerical integral is performed
+        :param trapezoidal_integration: bool, if True, the numerical integral is performed
          with the trapezoidal rule, otherwise with ~scipy.integrate.quad
         :param integration_steps: number of steps in the trapezoidal integral
         """
@@ -309,8 +309,6 @@ class GNFW(LensProfileBase):
         :type x: float
         :param gamma_in: inner slope
         :type gamma_in: float
-        :param steps: number of steps
-        :type steps: int
         :return: integral
         :rtype: float
         """
@@ -344,8 +342,6 @@ class GNFW(LensProfileBase):
         :type x: float
         :param gamma_in: inner slope
         :type gamma_in: float
-        :param steps: number of steps
-        :type steps: int
         :return: integral
         :rtype: float
         """
@@ -549,8 +545,6 @@ class GNFW(LensProfileBase):
         :type rho0: float
         :param Rs: scale radius
         :type Rs: float
-        :param gamma_in: inner slope
-        :type gamma_in: float
         :return: kappa_s
         :rtype: float
         """
@@ -566,8 +560,6 @@ class GNFW(LensProfileBase):
         :type kappa_s: float
         :param Rs: scale radius
         :type Rs: float
-        :param gamma_in: inner slope
-        :type gamma_in: float
         :return: rho0
         :rtype: float
         """

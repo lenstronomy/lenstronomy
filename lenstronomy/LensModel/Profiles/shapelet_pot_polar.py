@@ -66,8 +66,6 @@ class PolarShapelets(LensProfileBase):
     def _createShapelet(self, coeff):
         """Returns a shapelet array out of the coefficients *a, up to order l.
 
-        :param num_l: order of shapelets
-        :type num_l: int.
         :param coeff: shapelet coefficients
         :type coeff: floats
         :returns: complex array
@@ -103,8 +101,8 @@ class PolarShapelets(LensProfileBase):
 
         :param shapelets: set of shapelets [l=,r=,a_lr=]
         :type shapelets: array of size (n,3)
-        :param coordPolar: set of coordinates in polar units
-        :type coordPolar: array of size (n,2)
+        :param r: radial coordinate
+        :param phi: polar angle
         :returns: array of same size with coords [r,phi]
         :raises: AttributeError, KeyError
         """
@@ -134,8 +132,8 @@ class PolarShapelets(LensProfileBase):
         :param beta: beta --the characteristic scale typically choosen to be close to
             the size of the object.
         :type beta: float.
-        :param coord: coordinates [r,phi]
-        :type coord: array(n,2)
+        :param r: radial coordinate
+        :param phi: polar angle
         :returns: values at positions of coordinates.
         :raises: AttributeError, KeyError
         """

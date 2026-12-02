@@ -462,9 +462,9 @@ class PixelatedSourceReconstruction(object):
         interferometric data.
 
         :param kwargs_lens: List of keyword arguments for the lens_model_class.
-        :param image: 2D NumPy array representing the pixelated source plane image.
-            Expected to have dimensions defined by source_pixel_grid_class.
-        :type image: numpy.ndarray
+        :param source_image: 2D NumPy array representing the pixelated source plane
+            image. Expected to have dimensions defined by source_pixel_grid_class.
+        :type source_image: numpy.ndarray
         :returns: 2D NumPy array representing the lensed image in the image plane.
         :rtype: numpy.ndarray
         :raises ValueError: If the input `source_image` dimensions do not match the

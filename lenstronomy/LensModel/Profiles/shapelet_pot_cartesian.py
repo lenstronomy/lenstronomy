@@ -73,10 +73,8 @@ class CartShapelets(LensProfileBase):
     def _createShapelet(self, coeffs):
         """Returns a shapelet array out of the coefficients *a, up to order l.
 
-        :param num_l: order of shapelets
-        :type num_l: int.
-        :param coeff: shapelet coefficients
-        :type coeff: floats
+        :param coeffs: shapelet coefficients
+        :type coeffs: floats
         :returns: complex array
         :raises: AttributeError, KeyError
         """
@@ -94,12 +92,12 @@ class CartShapelets(LensProfileBase):
         return shapelets
 
     def _shapeletOutput(self, x, y, beta, shapelets, precalc=True):
-        """Returns the numerical values of a set of shapelets at polar coordinates.
+        """Returns the numerical values of a set of shapelets at the given coordinates.
 
         :param shapelets: set of shapelets [l=,r=,a_lr=]
         :type shapelets: array of size (n,3)
-        :param coordPolar: set of coordinates in polar units
-        :type coordPolar: array of size (n,2)
+        :param x: x-coordinate
+        :param y: y-coordinate
         :returns: array of same size with coords [r,phi]
         :raises: AttributeError, KeyError
         """
@@ -216,10 +214,10 @@ class CartShapelets(LensProfileBase):
         return prefactor * self.H_n(n, x) * np.exp(-(x**2) / 2.0)
 
     def pre_calc(self, x, y, beta, n_order, center_x, center_y):
-        """Calculates the H_n(x) and H_n(y) for a given x-array and y-array :param x:
+        """Calculates the H_n(x) and H_n(y) for a given x-array and y-array.
 
+        :param x:
         :param y:
-        :param amp:
         :param beta:
         :param n_order:
         :param center_x:

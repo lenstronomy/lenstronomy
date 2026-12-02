@@ -334,7 +334,7 @@ class GNFW(LensProfileBase):
         return integral
 
     def _quad_integrate(self, func, x, gamma_in):
-        """Integrate a function using the trapezoid rule.
+        """Integrate a function using scipy.integrate.quad.
 
         :param func: function to integrate
         :type func: function
@@ -539,7 +539,7 @@ class GNFW(LensProfileBase):
 
     @staticmethod
     def rho0_to_kappa_s(rho0, Rs):
-        """Convenience function to compute rho0 from alpha_Rs.
+        """Convenience function to compute kappa_s from rho0.
 
         :param rho0: density normalization (characteristic density)
         :type rho0: float

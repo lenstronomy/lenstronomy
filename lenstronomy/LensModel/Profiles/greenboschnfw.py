@@ -185,7 +185,6 @@ class GreenBoschNFW(LensProfileBase):
         :type Rs: Float
         :param rho0ang: Dimensionless NFW normalization
         :type rho0ang: Float
-        :param center_x: Position of halo center [arcseconds]
         :return: Density \\rho(r)
         """
         a1, a2, a3, a4 = 0.338, 0.0, 0.157, 1.337
@@ -218,7 +217,6 @@ class GreenBoschNFW(LensProfileBase):
         :type Rs: Float
         :param rho0ang: Dimensionless NFW normalization
         :type rho0ang: Float
-        :param center_x: Position of halo center [arcseconds]
         :return: Radial convergence \\kappa(r)
         """
 

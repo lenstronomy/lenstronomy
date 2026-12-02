@@ -75,8 +75,6 @@ class NIE_POTENTIAL(LensProfileBase):
     def set_static(self, theta_E, theta_c, e1, e2, center_x=0, center_y=0):
         """
 
-        :param x: x-coordinate in image plane
-        :param y: y-coordinate in image plane
         :param theta_E: Einstein radius
         :param theta_c: core radius
         :param e1: eccentricity component

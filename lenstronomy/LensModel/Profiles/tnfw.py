@@ -174,14 +174,16 @@ class TNFW(LensProfileBase):
     def density_2d(self, x, y, Rs, rho0, r_trunc, center_x=0, center_y=0):
         """Projected two dimensional NFW profile (kappa*Sigma_crit)
 
-        :param R: projected radius of interest
-        :type R: float/numpy array
+        :param x: x-coordinate
+        :param y: y-coordinate
         :param Rs: scale radius
         :type Rs: float
         :param rho0: density normalization (characteristic density)
         :type rho0: float
         :param r_trunc: truncation radius (angular units)
         :type r_trunc: float > 0
+        :param center_x: x-centroid position
+        :param center_y: y-centroid position
         :return: Epsilon(R) projected density at radius R
         """
         x_ = x - center_x
@@ -248,8 +250,8 @@ class TNFW(LensProfileBase):
         :type rho0: float
         :param r_trunc: truncation radius (angular units)
         :type r_trunc: float > 0
-        :param axis: projection to either x- or y-axis
-        :type axis: same as R
+        :param ax_x: projection to the x-axis
+        :param ax_y: projection to the y-axis
         :return:
         """
         R = np.maximum(R, self._s * Rs)
@@ -272,8 +274,8 @@ class TNFW(LensProfileBase):
         :type rho0: float
         :param r_trunc: truncation radius (angular units)
         :type r_trunc: float > 0
-        :param axis: projection to either x- or y-axis
-        :type axis: same as R
+        :param ax_x: projection to the x-axis
+        :param ax_y: projection to the y-axis
         :return:
         """
         R = np.maximum(R, self._s * Rs)

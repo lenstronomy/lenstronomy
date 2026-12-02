@@ -494,7 +494,6 @@ class LensCosmo(object):
         :param z_lens: lens redshift
         :param z_source_1: source_1 redshift
         :param z_source_2: source_2 redshift
-        :param cosmo: ~astropy.cosmology instance
         :return: beta
         """
         return self.background.beta_double_source_plane(

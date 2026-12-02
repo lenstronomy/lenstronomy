@@ -289,8 +289,6 @@ class ImageLinearFit(ImageModel):
         :param kwargs_source: list of dicts containing source model keyword arguments
         :param kwargs_lens_light: list of dicts containing lens light model keyword arguments
         :param kwargs_ps: list of dicts containing point source keyword arguments
-        :param kwargs_extinction: list of keyword arguments for extinction model
-        :param kwargs_special: list of special keyword arguments
         :param source_marg: bool, performs a marginalization over the linear parameters
         :param linear_prior: linear prior width in eigenvalues
         :param check_positive_flux: bool, if True, checks whether the linear inversion

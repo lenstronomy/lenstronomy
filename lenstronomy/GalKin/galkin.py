@@ -226,8 +226,6 @@ class Galkin(GalkinModel, GalkinObservation):
     def _get_convolution_kernel(self, fwhm_factor=3, supersampling_factor=1):
         """Normalized convolution kernel.
 
-        :param delta_x: pixel scale of kernel
-        :param delta_y: pixel scale of kernel
         :param fwhm_factor: number of FWHM to compute the kernel on
         :param supersampling_factor: number of sub-pixels to compute the kernel on
         """

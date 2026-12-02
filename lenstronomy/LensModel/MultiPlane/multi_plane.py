@@ -427,8 +427,8 @@ class MultiPlane(object):
         as seen on the sky without lensing and angles (alpha_x, alpha_y) as seen at
         redshift z_start and then backwards to redshift z_stop.
 
-        :param theta_x: angular position on the sky [arcsec]
-        :param theta_y: angular position on the sky [arcsec]
+        :param x: angular position on the sky [arcsec]
+        :param y: angular position on the sky [arcsec]
         :param alpha_x: ray angle at z_start [arcsec]
         :param alpha_y: ray angle at z_start [arcsec]
         :param z_start: redshift of start of computation
@@ -486,7 +486,6 @@ class MultiPlane(object):
         :param theta_x: angle in x-direction on the image
         :param theta_y: angle in y-direction on the image
         :param kwargs_lens: lens model keyword argument list
-        :param kwargs_cosmo: cosmo keyword argument
         :return: travel time in unit of days
         """
         dt_geo, dt_grav = self.geo_shapiro_delay(

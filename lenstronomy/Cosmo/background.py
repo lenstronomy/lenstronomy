@@ -113,7 +113,6 @@ class Background(object):
         :param z_lens: lens redshift
         :param z_source_1: source_1 redshift
         :param z_source_2: source_2 redshift
-        :param cosmo: ~astropy.cosmology instance
         :return: beta
         """
         if z_source_1 == z_source_2:

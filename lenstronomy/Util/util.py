@@ -382,12 +382,12 @@ def get_axes(x, y):
 
 @export
 def averaging(grid, num_grid, num_pix):
-    """Resize 2d pixel grid with numGrid to num_pix and averages over the pixels.
+    """Resize 2d pixel grid with num_grid to num_pix and averages over the pixels.
 
     :param grid: higher resolution pixel grid
-    :param numGrid: number of pixels per axis in the high resolution input image
-    :param num_pix: lower number of pixels per axis in the output image (numGrid/num_pix
-        is integer number)
+    :param num_grid: number of pixels per axis in the high resolution input image
+    :param num_pix: lower number of pixels per axis in the output image
+        (num_grid/num_pix is integer number)
     :return: averaged pixel grid
     """
     n_big = num_grid

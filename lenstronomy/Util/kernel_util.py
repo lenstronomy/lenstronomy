@@ -306,8 +306,8 @@ def kernel_average_pixel(kernel_super, supersampling_factor):
 def kernel_gaussian_grid(x_grid, y_grid, sigma):
     """Gaussian kernel.
 
-    :param x: x-coordinate grid
-    :param y: y-coordinate grid
+    :param x_grid: x-coordinate grid
+    :param y_grid: y-coordinate grid
     :param sigma: standard deviation of Gaussian
     :return: 2d kernel
     """

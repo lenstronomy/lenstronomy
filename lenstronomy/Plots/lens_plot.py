@@ -97,8 +97,6 @@ def lens_model_plot(
     :type name_list: list
     :param index: number of sources, an integer number. Default None.
     :type index: int or None
-    :param color_value: color for critical curves and caustics
-    :type color_value: str
     :param kwargs_convergence: keyword arguments for convergence plot
     :type kwargs_convergence: dict
     :param kwargs_caustics: keyword arguments for caustic and critical-curve plotting, see :class:`~lenstronomy.Plots.plot_util.CausticCriticalKwargs`. Set to None to exclude this element from the plot. The dictionary takes ``"critical_curve_color"`` as an additional optional key to specify the color of the critical curves.
@@ -268,10 +266,6 @@ def caustics_plot(
     :type coord_inverse: bool
     :param kwargs_caustics: keyword arguments for the caustic and critical curves, see :class:`~lenstronomy.Plots.plot_util.CausticCriticalKwargs`. The dictionary takes ``"critical_curve_color"`` as an additional optional key to specify the color of the critical curves.
     :type kwargs_caustics: dict
-    :param args: argument for plotting curve
-    :type args: tuple
-    :param kwargs_plot: keyword arguments passed to :func:`matplotlib.pyplot.plot`
-    :type kwargs_plot: dict
     :return: updated matplotlib axis instance
     """
     lens_model_ext = LensModelExtensions(lens_model)

@@ -240,8 +240,8 @@ class TNFWC(LensProfileBase):
     def _f(self, x, b, t):
         """Analytic solution of the projection integral.
 
-        :param X: R/Rs
-        :type X: float >0
+        :param x: R/Rs
+        :type x: float >0
         :param b: core radius divided by the scale radius
         :param t: truncation radius divided by the scale radius
         :return: solution to the projection integral
@@ -253,8 +253,8 @@ class TNFWC(LensProfileBase):
         """Analytic solution of integral for NFW profile to compute deflection angle and
         gamma.
 
-        :param X: R/Rs
-        :type X: float >0
+        :param x: R/Rs
+        :type x: float >0
         :param b: core radius divided by the scale radius
         :param t: truncation radius divided by the scale radius
         :return: solution of the integral over projected mass

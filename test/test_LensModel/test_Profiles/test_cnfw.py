@@ -75,6 +75,15 @@ class Testcnfw(object):
             npt.assert_almost_equal(Farray[i], self.cn._F(x_array[i], b))
             npt.assert_almost_equal(Garray[i], self.cn._G(x_array[i], b))
 
+    def test_G_at_core_radius(self):
+        # _G has a separate branch for X == b; it must match the general one next to it
+        for b in [0.2, 0.7, 1.5, 3.0]:
+            x_array = np.array([b * (1 - 1e-5), b, b * (1 + 1e-5)])
+            Garray = self.cn._G(x_array, b)
+            npt.assert_almost_equal(Garray[1], Garray[0], decimal=5)
+            npt.assert_almost_equal(Garray[1], Garray[2], decimal=5)
+            npt.assert_almost_equal(self.cn._G(b, b), Garray[0], decimal=5)
+
     def test_gamma(self):
         Rs = 10.0
         rho0 = 1.0

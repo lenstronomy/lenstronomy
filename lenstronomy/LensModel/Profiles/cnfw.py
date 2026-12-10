@@ -350,7 +350,7 @@ class CNFW(LensProfileBase):
 
             output[inds1] = prefac * (
                 2 * (1 - 2 * b + b**3) * self._nfw_func(b)
-                + fac * (-1.38692 + np.log(b2))
+                + fac * np.log(0.25 * b2)
                 - b2 * np.log(b2)
             )
 
@@ -366,7 +366,7 @@ class CNFW(LensProfileBase):
             if np.absolute(X - b) <= c:
                 output = prefac * (
                     2 * (1 - 2 * b + b**3) * self._nfw_func(b)
-                    + fac * (-1.38692 + np.log(b2))
+                    + fac * np.log(0.25 * b2)
                     - b2 * np.log(b2)
                 )
             else:

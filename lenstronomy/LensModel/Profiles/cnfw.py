@@ -289,9 +289,10 @@ class CNFW(LensProfileBase):
 
         prefac = (b - 1) ** -2
 
-        if isinstance(X, np.ndarray):
-            X[np.where(X == 1)] = 1 - c
+        # limit of the general expression at X == 1, where it is 0/0
+        f_x1 = prefac * ((1 + 2 * b) / 3 - self._nfw_func(b**-1))
 
+        if isinstance(X, np.ndarray):
             output = np.empty_like(X)
 
             inds1 = np.where(np.absolute(X - b) < c)
@@ -299,7 +300,9 @@ class CNFW(LensProfileBase):
                 prefac * (-2 - b + (1 + b + b**2) * self._nfw_func(b)) * (1 + b) ** -1
             )
 
-            inds2 = np.where(np.absolute(X - b) >= c)
+            output[(X == 1) & (np.absolute(X - b) >= c)] = f_x1
+
+            inds2 = np.where((np.absolute(X - b) >= c) & (X != 1))
 
             output[inds2] = prefac * (
                 (X[inds2] ** 2 - 1) ** -1
@@ -308,15 +311,15 @@ class CNFW(LensProfileBase):
             )
 
         else:
-            if X == 1:
-                X = 1 - c
-
             if np.absolute(X - b) < c:
                 output = (
                     prefac
                     * (-2 - b + (1 + b + b**2) * self._nfw_func(b))
                     * (1 + b) ** -1
                 )
+
+            elif X == 1:
+                output = f_x1
 
             else:
                 output = prefac * (

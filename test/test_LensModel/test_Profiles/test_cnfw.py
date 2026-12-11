@@ -84,6 +84,24 @@ class Testcnfw(object):
             npt.assert_almost_equal(Garray[1], Garray[2], decimal=5)
             npt.assert_almost_equal(self.cn._G(b, b), Garray[0], decimal=5)
 
+    def test_F_at_scale_radius(self):
+        # X == 1 must give the limit of _F, as NFW.F(1) = 1/3, and leave X untouched
+        for b in [0.1, 0.5, 2.0, 3.0]:
+            x_array = np.array([1 - 1e-5, 1.0, 1 + 1e-5])
+            Farray = self.cn._F(x_array, b)
+            npt.assert_array_equal(x_array, [1 - 1e-5, 1.0, 1 + 1e-5])
+            npt.assert_almost_equal(Farray[1], Farray[0], decimal=5)
+            npt.assert_almost_equal(Farray[1], Farray[2], decimal=5)
+            npt.assert_almost_equal(self.cn._F(1.0, b), Farray[0], decimal=5)
+
+        kwargs = {"Rs": 1.2, "alpha_Rs": 1.0, "r_core": 0.6}
+        f_array = self.cn.hessian(np.array([1.2]), np.array([0.0]), **kwargs)
+        f_scalar = self.cn.hessian(1.2, 0.0, **kwargs)
+        f_near = self.cn.hessian(1.2 * (1 + 1e-5), 0.0, **kwargs)
+        for i in range(4):
+            npt.assert_almost_equal(f_array[i][0], f_scalar[i], decimal=8)
+            npt.assert_almost_equal(f_scalar[i], f_near[i], decimal=5)
+
     def test_gamma(self):
         Rs = 10.0
         rho0 = 1.0

@@ -46,6 +46,11 @@ class CosmoInterp(object):
         :param K: Omega_k / (hubble distance)^2  in Mpc^-2
         """
         if cosmo is None:
+            self._cosmo = None
+            self._z_stop = None
+            self._z_grid = None
+            self._dc_grid = None
+            self._efunc_grid = None
             if Ok0 is None:
                 Ok0 = 0
                 K = 0
@@ -57,28 +62,66 @@ class CosmoInterp(object):
 
         else:
             self._cosmo = cosmo
+            self._z_stop = float(z_stop)
             self.Ok0 = self._cosmo.Ok0
             dh = self._cosmo.hubble_distance
             self.k = -self.Ok0 / dh**2
 
-            if float(astropy.__version__[0]) < 5.0:
-                from lenstronomy.Cosmo._cosmo_interp_astropy_v4 import (
-                    CosmoInterp as CosmoInterp_,
-                )
-
-                self._comoving_interp = CosmoInterp_(cosmo)
-            else:
-                from lenstronomy.Cosmo._cosmo_interp_astropy_v5 import (
-                    CosmoInterp as CosmoInterp_,
-                )
-
-                self._comoving_interp = CosmoInterp_(cosmo)
-            self._comoving_distance_interpolation_func = (
-                self._interpolate_comoving_distance(
-                    z_start=0, z_stop=z_stop, num_interp=num_interp
-                )
+            self._z_grid = np.linspace(start=0.0, stop=self._z_stop, num=num_interp + 1)
+            self._dc_grid = np.asarray(
+                self._cosmo.comoving_distance(self._z_grid).to_value(units.Mpc),
+                dtype=float,
             )
+            self._comoving_distance_interpolation_func = interp1d(
+                self._z_grid, self._dc_grid, assume_sorted=True
+            )
+            self._efunc_grid = np.asarray(self._cosmo.efunc(self._z_grid), dtype=float)
         self._abs_sqrt_k = np.sqrt(abs(self.k))
+
+    def _interp_1d(self, z, grid, exact_fn):
+        """Interpolate grid values on [0, z_stop], falling back outside."""
+        z_arr = np.asarray(z, dtype=float)
+        if np.ndim(z_arr) == 0:
+            zv = float(z_arr)
+            if 0.0 <= zv <= self._z_stop:
+                return float(np.interp(zv, self._z_grid, grid))
+            return float(exact_fn(zv))
+        if np.all((z_arr >= 0.0) & (z_arr <= self._z_stop)):
+            return np.interp(z_arr, self._z_grid, grid)
+        return np.asarray(exact_fn(z_arr), dtype=float)
+
+    @property
+    def H0(self):
+        """Hubble constant at z=0 in km / (Mpc s)."""
+        if self._cosmo is None:
+            raise ValueError("H0 is only available when initialized with cosmo.")
+        return self._cosmo.H0
+
+    def efunc(self, z):
+        """Dimensionless Hubble parameter E(z) = H(z) / H0.
+
+        :param z: redshift (scalar or 1D array)
+        :return: E(z)
+        """
+        if self._cosmo is None:
+            raise ValueError("efunc is only available when initialized with cosmo.")
+        return self._interp_1d(z, self._efunc_grid, self._cosmo.efunc)
+
+    def H(self, z):
+        """Hubble parameter at redshift z in km / (Mpc s).
+
+        :param z: redshift (scalar or 1D array)
+        :return: Hubble parameter as an astropy Quantity
+        """
+        return self.H0 * self.efunc(z)
+
+    def comoving_distance(self, z):
+        """Comoving line-of-sight distance in Mpc at redshift z.
+
+        :param z: redshift (scalar or 1D array)
+        :return: comoving distance in Mpc as an astropy Quantity
+        """
+        return self._comoving_distance_z1z2(0, z)
 
     def _comoving_distance_interp(self, z):
         """
@@ -86,7 +129,13 @@ class CosmoInterp(object):
         :param z: redshift to which the comoving distance is calculated
         :return: comoving distance in units Mpc
         """
-        return self._comoving_distance_interpolation_func(z)
+        if self._cosmo is None:
+            return self._comoving_distance_interpolation_func(z)
+        return self._interp_1d(
+            z,
+            self._dc_grid,
+            lambda zv: self._cosmo.comoving_distance(zv).to_value(units.Mpc),
+        )
 
     def angular_diameter_distance(self, z, z2=None):
         """Angular diameter distance in Mpc at a given redshift.

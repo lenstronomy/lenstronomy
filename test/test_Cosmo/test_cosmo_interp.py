@@ -128,6 +128,73 @@ class TestCosmoInterp(object):
         npt.assert_almost_equal(delta_a_interp / delta_a, 1, decimal=3)
         assert delta_a.unit == delta_a_interp.unit
 
+    def test_efunc_H_and_comoving_distance(self):
+        z_arr = np.array([0.0, 0.5, 1.5, 2.5])
+        assert self.cosmo_interp.H0 == self.cosmo.H0
+        npt.assert_allclose(
+            self.cosmo_interp.efunc(0.8), self.cosmo.efunc(0.8), rtol=1e-4
+        )
+        npt.assert_allclose(
+            self.cosmo_interp.efunc(z_arr), self.cosmo.efunc(z_arr), rtol=1e-4
+        )
+        npt.assert_allclose(
+            self.cosmo_interp.H(0).value, self.cosmo.H(0).value, rtol=1e-6
+        )
+        npt.assert_allclose(
+            self.cosmo_interp.H(z_arr).value, self.cosmo.H(z_arr).value, rtol=1e-4
+        )
+        assert self.cosmo_interp.H(0).unit == self.cosmo.H(0).unit
+
+        dc_interp = self.cosmo_interp.comoving_distance(z_arr)
+        dc_ref = self.cosmo.comoving_distance(z_arr)
+        npt.assert_allclose(dc_interp.value, dc_ref.value, rtol=1e-3)
+        assert dc_interp.unit == dc_ref.unit
+
+        # Out-of-range fallback above z_stop=3
+        npt.assert_allclose(
+            self.cosmo_interp.efunc(10.0), self.cosmo.efunc(10.0), rtol=1e-6
+        )
+        npt.assert_allclose(
+            self.cosmo_interp.efunc(np.array([0.5, 10.0])),
+            self.cosmo.efunc(np.array([0.5, 10.0])),
+            rtol=1e-6,
+        )
+        npt.assert_allclose(
+            self.cosmo_interp.angular_diameter_distance(100.0).value,
+            self.cosmo.angular_diameter_distance(100.0).value,
+            rtol=1e-6,
+        )
+        npt.assert_allclose(
+            self.cosmo_interp.comoving_distance(np.array([0.5, 100.0])).value,
+            self.cosmo.comoving_distance(np.array([0.5, 100.0])).value,
+            rtol=1e-6,
+        )
+
+        with pytest.raises(ValueError):
+            _ = self.cosmo_ok_input.H0
+        with pytest.raises(ValueError):
+            self.cosmo_ok_input.efunc(0.5)
+
+    def test_lens_cosmo_and_background_compatibility(self):
+        from lenstronomy.Cosmo.background import Background
+        from lenstronomy.Cosmo.lens_cosmo import LensCosmo
+
+        bg_ref = Background(cosmo=self.cosmo, interp=False)
+        bg_interp = Background(cosmo=self.cosmo, interp=True, z_stop=3, num_interp=200)
+        npt.assert_allclose(bg_interp.rho_crit, bg_ref.rho_crit, rtol=1e-6)
+        npt.assert_allclose(
+            bg_interp.rho_crit_z(0.5), bg_ref.rho_crit_z(0.5), rtol=1e-4
+        )
+
+        lc_ref = LensCosmo(z_lens=0.5, z_source=1.5, cosmo=self.cosmo)
+        lc_interp = LensCosmo(z_lens=0.5, z_source=1.5, cosmo=self.cosmo_interp)
+        npt.assert_allclose(lc_interp.h, lc_ref.h, rtol=1e-6)
+        npt.assert_allclose(lc_interp.sigma_crit, lc_ref.sigma_crit, rtol=1e-3)
+        rs_i, alpha_i = lc_interp.nfw_physical2angle(M=1e13, c=5.0)
+        rs_r, alpha_r = lc_ref.nfw_physical2angle(M=1e13, c=5.0)
+        npt.assert_allclose(rs_i, rs_r, rtol=1e-3)
+        npt.assert_allclose(alpha_i, alpha_r, rtol=1e-3)
+
 
 if __name__ == "__main__":
     pytest.main()

@@ -142,6 +142,44 @@ class TestLensProfileAnalysis(object):
         )
         npt.assert_almost_equal(theta_e_est, theta_E_true, decimal=3)
 
+        # Compound spherical profile with and without external shear
+        kwargs_compound = [
+            {"Rs": 20.0, "alpha_Rs": 1.5, "center_x": 0.2, "center_y": -0.3},
+            {"sigma0": 1.2, "Rs": 0.8, "center_x": 0.2, "center_y": -0.3},
+        ]
+        lpa_compound = LensProfileAnalysis(
+            LensModel(lens_model_list=["NFW", "HERNQUIST"])
+        )
+        re_non_sph = lpa_compound.effective_einstein_radius(
+            kwargs_compound, r_min=1e-3, r_max=1e1, num_points=50, spherical_model=False
+        )
+        re_sph = lpa_compound.effective_einstein_radius(
+            kwargs_compound, r_min=1e-3, r_max=1e1, num_points=50, spherical_model=True
+        )
+        npt.assert_almost_equal(re_sph, re_non_sph, decimal=3)
+
+        lpa_shear = LensProfileAnalysis(
+            LensModel(lens_model_list=["NFW", "HERNQUIST", "SHEAR"])
+        )
+        re_shear = lpa_shear.effective_einstein_radius(
+            kwargs_compound + [{"gamma1": 0.08, "gamma2": -0.05}],
+            r_min=1e-3,
+            r_max=1e1,
+            num_points=50,
+            spherical_model=True,
+        )
+        npt.assert_almost_equal(re_shear, re_sph, decimal=6)
+
+        # Out-of-range / sub-critical profile returns nan for spherical_model=True
+        theta_e_nan = lensModel.effective_einstein_radius(
+            [{"theta_E": 100.0, "center_x": 0, "center_y": 0}],
+            r_min=1e-3,
+            r_max=1e1,
+            num_points=30,
+            spherical_model=True,
+        )
+        assert np.isnan(theta_e_nan)
+
     def test_external_lensing_effect(self):
         lens_model_list = ["SHEAR"]
         kwargs_lens = [{"gamma1": 0.1, "gamma2": 0.01}]

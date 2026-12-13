@@ -73,23 +73,56 @@ class LensProfileAnalysis(object):
     def effective_einstein_radius(
         self, kwargs_lens, r_min=1e-3, r_max=1e1, num_points=30, spherical_model=False
     ):
-        """Numerical estimate of the Einstein radius with integral approximation of
-        radial convergence profile.
+        """Numerical estimate of the Einstein radius.
+
+        When ``spherical_model=True``, uses the exact 2D Gauss law relation
+        :math:`\\bar{\\kappa}(r) = \\alpha_r(r) / r` averaged along two orthogonal axes
+        (which cancels external shear and avoids numerical integration of the
+        convergence). When ``spherical_model=False``, integrates the azimuthally
+        averaged radial convergence profile.
 
         :param kwargs_lens: list of lens model keyword arguments
-        :param r_min: minimum radius of the convergence integrand
-        :param r_max: maximum radius of the convergence integrand (should be larger than
-            Einstein radius)
+        :param r_min: minimum radius of the radial grid
+        :param r_max: maximum radius of the radial grid (should be larger than Einstein
+            radius)
         :param num_points: number of radial points in log spacing
-        :param spherical_model: if True, assumes the model is spherical and only
-            calculates the convergence along one axis (for speed improvements)
+        :param spherical_model: if True, assumes the model is spherical and uses the
+            radial deflection angle directly (faster and avoids convergence integration)
         :return: estimate of the Einstein radius
         """
-        r_array = np.logspace(np.log10(r_min), np.log10(r_max), num_points)
+        r_array = np.geomspace(r_min, r_max, num_points)
         if spherical_model is True:
-            num_azimuthal_points = 1
-        else:
-            num_azimuthal_points = 10
+            center_x, center_y = analysis_util.profile_center(
+                kwargs_lens, center_x=None, center_y=None
+            )
+            zeros = np.zeros_like(r_array)
+            x = np.concatenate(
+                [
+                    center_x + r_array,
+                    center_x - r_array,
+                    center_x + zeros,
+                    center_x + zeros,
+                ]
+            )
+            y = np.concatenate(
+                [
+                    center_y + zeros,
+                    center_y + zeros,
+                    center_y + r_array,
+                    center_y - r_array,
+                ]
+            )
+            alpha_x, alpha_y = self._lens_model.alpha(x, y, kwargs_lens)
+            n = num_points
+            kappa_average = (
+                0.25
+                * (
+                    (alpha_x[:n] - alpha_x[n : 2 * n])
+                    + (alpha_y[2 * n : 3 * n] - alpha_y[3 * n :])
+                )
+                / r_array
+            )
+            return self._interpolate_einstein_radius(r_array, kappa_average)
 
         # Define the integrand function for the 1D numerical integration: this is the surface mass density
         # kappa at a given radius r, multiplied by 2*pi*r to account for the circular geometry.
@@ -98,10 +131,30 @@ class LensProfileAnalysis(object):
             kwargs_lens,
             center_x=None,
             center_y=None,
-            num_azimuthal_points=num_azimuthal_points,
+            num_azimuthal_points=10,
         )
 
         return self.effective_einstein_radius_from_radial_profile(r_array, kappa_r)
+
+    @staticmethod
+    def _interpolate_einstein_radius(r_array, kappa_average):
+        """Interpolate the outermost radius where average convergence crosses 1 in log-
+        log space.
+
+        :param r_array: sorted 1D array of positive radii
+        :param kappa_average: 1D array of mean convergence within each radius
+        :return: estimated Einstein radius, or ``np.nan`` if no crossing occurs
+        """
+        kappa_average = np.maximum(np.asarray(kappa_average, dtype=float), 1e-100)
+        above = kappa_average >= 1.0
+        crossings = np.flatnonzero(above[:-1] & ~above[1:])
+        if len(crossings) == 0:
+            return np.nan
+        i = crossings[-1]
+        log_r0, log_r1 = np.log10(r_array[i]), np.log10(r_array[i + 1])
+        log_k0, log_k1 = np.log10(kappa_average[i]), np.log10(kappa_average[i + 1])
+        log_re = log_r0 - log_k0 * (log_r1 - log_r0) / (log_k1 - log_k0)
+        return float(10.0**log_re)
 
     @staticmethod
     def effective_einstein_radius_from_radial_profile(r_array, kappa_r):
@@ -112,22 +165,21 @@ class LensProfileAnalysis(object):
         :param kappa_r: convergence array measured at r_array
         :return: estimate of the Einstein radius
         """
+        r_array = np.asarray(r_array, dtype=float)
         r_min = r_array.min()
         r_max = r_array.max()
         num_points = len(r_array)
-        kappa_r = np.array(kappa_r)
-        kappa_r[kappa_r <= 0] = 10 ** (-100)
+        kappa_r = np.maximum(np.asarray(kappa_r, dtype=float), 1e-100)
 
         # here we make a finer grid interpolation in log-log space
-        k_interp = scipy.interpolate.interp1d(np.log10(r_array), np.log10(kappa_r))
         r_array_fine = np.geomspace(r_min, r_max, 10 * num_points)
-        kappa_r = 10 ** k_interp(np.log10(r_array_fine))
+        log_r_fine = np.log10(r_array_fine)
+        kappa_r = 10.0 ** np.interp(log_r_fine, np.log10(r_array), np.log10(kappa_r))
 
         # we perform the integral in logarithmic steps of the convergence
-        kappa_r = np.array(kappa_r)
         kappa_r_ = (kappa_r[1:] + kappa_r[:-1]) / 2
         r_array_ = (r_array_fine[1:] + r_array_fine[:-1]) / 2
-        dlog_r = (np.log10(r_array_fine[2]) - np.log10(r_array_fine[1])) * np.log(10)
+        dlog_r = (log_r_fine[2] - log_r_fine[1]) * np.log(10)
         # add the mass within the innermost bin and assume it's constant
         kappa_innermost = kappa_r[0] * np.pi * r_array_fine[0] ** 2
 
@@ -139,16 +191,9 @@ class LensProfileAnalysis(object):
         # calculate average convergence at radius
         kappa_average = kappa_cdf / (np.pi * r_array_fine**2)
 
-        # we interpolate as the inverse function and evaluate this function for average kappa = 1
-        # (assumes monotonic decline in average convergence)
-        inv_interp = scipy.interpolate.interp1d(
-            np.log10(kappa_average), np.log10(r_array_fine)
+        return LensProfileAnalysis._interpolate_einstein_radius(
+            r_array_fine, kappa_average
         )
-        try:
-            theta_e = 10 ** inv_interp(0)
-        except:
-            theta_e = np.nan
-        return theta_e
 
     def local_lensing_effect(
         self, kwargs_lens, ra_pos=0, dec_pos=0, model_list_bool=None

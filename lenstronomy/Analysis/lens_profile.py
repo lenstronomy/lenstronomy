@@ -122,7 +122,7 @@ class LensProfileAnalysis(object):
                 )
                 / r_array
             )
-            return self._interpolate_einstein_radius(r_array, kappa_average)
+            return self._solve_einstein_radius(r_array, kappa_average)
 
         # Define the integrand function for the 1D numerical integration: this is the surface mass density
         # kappa at a given radius r, multiplied by 2*pi*r to account for the circular geometry.
@@ -137,9 +137,12 @@ class LensProfileAnalysis(object):
         return self.effective_einstein_radius_from_radial_profile(r_array, kappa_r)
 
     @staticmethod
-    def _interpolate_einstein_radius(r_array, kappa_average):
-        """Interpolate the outermost radius where average convergence crosses 1 in log-
-        log space.
+    def _solve_einstein_radius(r_array, kappa_average):
+        """Solve for the Einstein radius where the mean enclosed convergence equals 1.
+
+        Finds the outermost radial interval where ``kappa_average`` drops from ``>= 1``
+        to ``< 1`` and solves :math:`\\log_{10}(\\bar{\\kappa}(r)) = 0` linearly in
+        log-log space (replacing the inverse ``interp1d`` lookup used previously).
 
         :param r_array: sorted 1D array of positive radii
         :param kappa_average: 1D array of mean convergence within each radius
@@ -191,9 +194,7 @@ class LensProfileAnalysis(object):
         # calculate average convergence at radius
         kappa_average = kappa_cdf / (np.pi * r_array_fine**2)
 
-        return LensProfileAnalysis._interpolate_einstein_radius(
-            r_array_fine, kappa_average
-        )
+        return LensProfileAnalysis._solve_einstein_radius(r_array_fine, kappa_average)
 
     def local_lensing_effect(
         self, kwargs_lens, ra_pos=0, dec_pos=0, model_list_bool=None

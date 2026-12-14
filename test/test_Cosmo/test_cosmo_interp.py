@@ -155,19 +155,45 @@ class TestCosmoInterp(object):
             self.cosmo_interp.efunc(10.0), self.cosmo.efunc(10.0), rtol=1e-6
         )
         npt.assert_allclose(
-            self.cosmo_interp.efunc(np.array([0.5, 10.0])),
-            self.cosmo.efunc(np.array([0.5, 10.0])),
+            self.cosmo_interp.efunc(np.array([10.0, 20.0])),
+            self.cosmo.efunc(np.array([10.0, 20.0])),
             rtol=1e-6,
         )
+        efunc_mixed = self.cosmo_interp.efunc(np.array([0.5, 10.0]))
+        npt.assert_allclose(efunc_mixed[0], self.cosmo_interp.efunc(0.5), rtol=1e-12)
+        npt.assert_allclose(efunc_mixed[1], self.cosmo.efunc(10.0), rtol=1e-6)
         npt.assert_allclose(
             self.cosmo_interp.angular_diameter_distance(100.0).value,
             self.cosmo.angular_diameter_distance(100.0).value,
             rtol=1e-6,
         )
+        dc_mixed = self.cosmo_interp.comoving_distance(np.array([0.5, 100.0])).value
         npt.assert_allclose(
-            self.cosmo_interp.comoving_distance(np.array([0.5, 100.0])).value,
-            self.cosmo.comoving_distance(np.array([0.5, 100.0])).value,
-            rtol=1e-6,
+            dc_mixed[0], self.cosmo_interp.comoving_distance(0.5).value, rtol=1e-12
+        )
+        npt.assert_allclose(
+            dc_mixed[1], self.cosmo.comoving_distance(100.0).value, rtol=1e-6
+        )
+
+        # Verify exact fallback is only invoked for out-of-range array elements
+        called_with = []
+
+        def tracked_exact(z_out):
+            called_with.append(np.asarray(z_out, dtype=float))
+            return self.cosmo.efunc(z_out)
+
+        mixed_res = self.cosmo_interp._interp_1d(
+            np.array([0.5, 10.0, 1.5, 20.0]),
+            self.cosmo_interp._efunc_grid,
+            tracked_exact,
+        )
+        assert len(called_with) == 1
+        npt.assert_array_equal(called_with[0], np.array([10.0, 20.0]))
+        npt.assert_allclose(
+            mixed_res[[0, 2]], self.cosmo_interp.efunc(np.array([0.5, 1.5])), rtol=1e-12
+        )
+        npt.assert_allclose(
+            mixed_res[[1, 3]], self.cosmo.efunc(np.array([10.0, 20.0])), rtol=1e-6
         )
 
         with pytest.raises(ValueError):

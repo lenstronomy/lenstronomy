@@ -79,16 +79,22 @@ class CosmoInterp(object):
         self._abs_sqrt_k = np.sqrt(abs(self.k))
 
     def _interp_1d(self, z, grid, exact_fn):
-        """Interpolate grid values on [0, z_stop], falling back outside."""
+        """Interpolate grid values on [0, z_stop], falling back only for elements
+        outside the interpolation range."""
         z_arr = np.asarray(z, dtype=float)
         if np.ndim(z_arr) == 0:
             zv = float(z_arr)
             if 0.0 <= zv <= self._z_stop:
                 return float(np.interp(zv, self._z_grid, grid))
             return float(exact_fn(zv))
-        if np.all((z_arr >= 0.0) & (z_arr <= self._z_stop)):
+        in_range = (z_arr >= 0.0) & (z_arr <= self._z_stop)
+        if np.all(in_range):
             return np.interp(z_arr, self._z_grid, grid)
-        return np.asarray(exact_fn(z_arr), dtype=float)
+        out = np.empty_like(z_arr, dtype=float)
+        if np.any(in_range):
+            out[in_range] = np.interp(z_arr[in_range], self._z_grid, grid)
+        out[~in_range] = np.asarray(exact_fn(z_arr[~in_range]), dtype=float)
+        return out
 
     @property
     def H0(self):

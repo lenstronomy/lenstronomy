@@ -10,6 +10,12 @@ export, __all__ = exporter()
 class Linear(object):
     """Class for two-dimensional Linear light profile.
 
+    .. math::
+        I(r) = {\\rm amp} \\, \\max(1 + k r, 0)
+
+    ``k`` is the slope relative to the central surface brightness ``amp``, in units of
+    1/angle. For k < 0 the profile reaches zero at r = -1/k.
+
     profile name in LightModel module: 'LINEAR'
     """
 
@@ -33,27 +39,29 @@ class Linear(object):
 
         :param x: coordinate on the sky
         :param y: coordinate on the sky
-        :param k: slope value for the linear profile
-        :param amp: the intercept value before time amp
+        :param k: slope relative to amp (1/angle), see :class:`Linear`
+        :param amp: surface brightness at the center
         :param center_x: center of profile
         :param center_y: center of profile
         :return: surface brightness at (x, y)
         """
         dis = np.sqrt((x - center_x) ** 2 + (y - center_y) ** 2)
-        f = amp * (k / amp * dis + 1)
-        f[f < 0] = 0
-        return f
+        return amp * np.maximum(1 + k * dis, 0)
 
     def total_flux(self, amp, k, center_x=0, center_y=0):
         """Integrated flux of the profile.
 
-        :param k: slope value for the linear profile
-        :param amp: the intercept value before time amp
+        The flux is only finite for k < 0, where the profile is cut off at r = -1/k.
+
+        :param k: slope relative to amp (1/angle), see :class:`Linear`
+        :param amp: surface brightness at the center
         :param center_x: center of profile
         :param center_y: center of profile
-        :return: total flux
+        :return: total flux, infinity for k >= 0
         """
-        return 1 / 3 * (np.pi * (k / abs(amp)) ** 2 * k)
+        if k >= 0:
+            return np.inf
+        return np.pi * amp / (3 * k**2)
 
 
 @export
@@ -89,8 +97,8 @@ class LinearEllipse(object):
 
         :param x: coordinate on the sky
         :param y: coordinate on the sky
-        :param k: slope value for the linear profile
-        :param amp: the intercept value before time amp
+        :param k: slope relative to amp (1/angle), see :class:`Linear`
+        :param amp: surface brightness at the center
         :param e1: eccentricity modulus
         :param e2: eccentricity modulus
         :param center_x: center of profile
@@ -105,8 +113,8 @@ class LinearEllipse(object):
     def total_flux(self, amp, k, e1=None, e2=None, center_x=None, center_y=None):
         """Total integrated flux of profile.
 
-        :param k: slope value for the linear profile
-        :param amp: the intercept value before time amp
+        :param k: slope relative to amp (1/angle), see :class:`Linear`
+        :param amp: surface brightness at the center
         :param e1: eccentricity modulus
         :param e2: eccentricity modulus
         :param center_x: center of profile

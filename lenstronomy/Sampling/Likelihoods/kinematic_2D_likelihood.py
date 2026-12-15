@@ -156,10 +156,9 @@ class KinLikelihood(object):
         #                                                      kwargs_lens[self._idx_lens]['e2'])
         orientation_mass = kwargs_lens[self._idx_lens]["phi"]
         q_mass = kwargs_lens[self._idx_lens]["q"]
-        # orientation_light, q_light = param_util.ellipticity2phi_q(kwargs_lens_light[self._idx_lens]['e1'],
-        #                                                         kwargs_lens_light[self._idx_lens]['e2'])
-        orientation_light = kwargs_lens_light[self._idx_lens]["phi"]
-        q_light = kwargs_lens_light[self._idx_lens]["q"]
+        light = kwargs_lens_light[self._idx_lens_light]
+        orientation_light = light["phi"]
+        q_light = light["q"]
 
         same_orientation = True  # confirm that angles are aligned
         if np.abs(orientation_mass - orientation_light) > 0.05:
@@ -177,8 +176,8 @@ class KinLikelihood(object):
                     q_mass,
                     q_light,
                     theta_e_glee,
-                    kwargs_lens_light[self._idx_lens]["n_sersic"],
-                    kwargs_lens_light[self._idx_lens]["R_sersic"],
+                    light["n_sersic"],
+                    light["R_sersic"],
                     8.0e-2,
                     gamma_glee,
                     kwargs_special["b_ani"],

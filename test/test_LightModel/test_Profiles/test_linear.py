@@ -57,9 +57,7 @@ class TestLinear(object):
             dx = x[1] - x[0]
             xx, yy = np.meshgrid(x, x)
             flux_grid = self.linear.function(xx, yy, amp=amp, k=k)
-            npt.assert_almost_equal(
-                flux_grid.sum() * dx**2, total_flux, decimal=2
-            )
+            npt.assert_almost_equal(flux_grid.sum() * dx**2, total_flux, decimal=2)
 
     def test_total_flux_diverges_without_cutoff(self):
         # k >= 0 leaves the profile growing outward, so the flux is infinite

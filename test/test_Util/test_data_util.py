@@ -12,6 +12,12 @@ def test_absolute2apparent_magnitude():
     )
     npt.assert_almost_equal(apparent_magnitude, 0, decimal=8)
 
+    # distance modulus m - M = 5 log10(d / 10 pc)
+    apparent_magnitude = data_util.absolute2apparent_magnitude(
+        absolute_magnitude=-1, d_parsec=np.array([100, 1e6])
+    )
+    npt.assert_almost_equal(apparent_magnitude, [4, 24], decimal=8)
+
 
 def test_adu_electron_conversion():
     adu = 1.0

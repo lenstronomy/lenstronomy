@@ -381,6 +381,32 @@ class TestKinLikelihood(object):
         )
         assert same_orientation == False
 
+    def test_convert_to_nn_params_selects_light_independently(self):
+        light = self.kwargs_lens_light[0]
+        other = dict(light, q=0.8, phi=0.0, n_sersic=2.5, R_sersic=0.9)
+        likelihood = KinLikelihood(
+            KinBin(psf_class=self.kinPSF, **self.kwargs_kin),
+            self.lensModel,
+            LightModel(["SERSIC_ELLIPSE_Q_PHI"] * 2),
+            self.kwargs_data,
+            idx_lens=0,
+            idx_lens_light=1,
+        )
+        params, aligned = likelihood.convert_to_nn_params(
+            self.kwargs_lens, [other, light], self.kwargs_special
+        )
+        expected, _ = self._KinLikelihood.convert_to_nn_params(
+            self.kwargs_lens, [light], self.kwargs_special
+        )
+        assert aligned
+        npt.assert_array_equal(params, expected)
+
+        # Only the selected light component should affect the orientation check.
+        _, aligned = likelihood.convert_to_nn_params(
+            self.kwargs_lens, [light, other], self.kwargs_special
+        )
+        assert not aligned
+
     def test_rescale_distance(self):
         # scale=fiducial
         kwargs_special = {"D_dt": 2886.544, "b_ani": 0.1, "incli": 0.0, "D_d": 1215.739}

@@ -40,9 +40,7 @@ class Linear(object):
         :return: surface brightness at (x, y)
         """
         dis = np.sqrt((x - center_x) ** 2 + (y - center_y) ** 2)
-        f = amp * (k / amp * dis + 1)
-        f[f < 0] = 0
-        return f
+        return np.maximum(amp + k * dis, 0)
 
     def total_flux(self, amp, k, center_x=0, center_y=0):
         """Integrated flux of the profile.
@@ -53,7 +51,12 @@ class Linear(object):
         :param center_y: center of profile
         :return: total flux
         """
-        return 1 / 3 * (np.pi * (k / abs(amp)) ** 2 * k)
+        if k >= 0:
+            # the profile is not cut off, so the flux diverges
+            return np.inf
+        # amp + k*r reaches zero at r = amp/|k|, and the integral out to that
+        # radius is pi * amp^3 / (3 k^2)
+        return np.pi * amp**3 / (3 * k**2)
 
 
 @export

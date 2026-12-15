@@ -31,6 +31,14 @@ def test_polar2cart():
     assert x == -1
     assert abs(y) < 10e-14
 
+    # inverse of cart2polar about an off-origin center
+    x_in, y_in = np.array([1.5, -0.3]), np.array([0.2, 2.0])
+    center_x, center_y = 0.7, -1.1
+    r, phi = param_util.cart2polar(x_in, y_in, center_x, center_y)
+    x, y = param_util.polar2cart(r, phi, [center_x, center_y])
+    npt.assert_almost_equal(x, x_in, decimal=10)
+    npt.assert_almost_equal(y, y_in, decimal=10)
+
 
 def test_phi_q2_ellipticity():
     phi, q = 0, 1

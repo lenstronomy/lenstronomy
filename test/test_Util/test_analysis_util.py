@@ -86,6 +86,16 @@ class TestCorrelation(object):
 
         npt.assert_almost_equal(I_r[10:], I_r_true[10:], decimal=1)
 
+    def test_azimuthal_average_non_square(self):
+        for ny, nx in [(61, 101), (101, 61)]:
+            y, x = np.indices((ny, nx))
+            r = np.hypot(x - (nx - 1) / 2.0, y - (ny - 1) / 2.0)
+            # a ring around the image center fills exactly one radial bin
+            image = (r.astype(int) == 10).astype(float)
+            I_r, _ = analysis_util.azimuthal_average(image)
+            npt.assert_almost_equal(np.max(I_r), 1, decimal=8)
+            npt.assert_almost_equal(np.sum(I_r), 1, decimal=8)
+
     def test_profile_center(self):
         kwargs_list = [{"center_x": 1, "center_y": 0}]
         center_x, center_y = analysis_util.profile_center(kwargs_list=kwargs_list)

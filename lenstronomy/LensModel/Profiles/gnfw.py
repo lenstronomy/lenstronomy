@@ -95,36 +95,44 @@ class GNFW(LensProfileBase):
 
         kappa_s = self.alpha_Rs_to_kappa_s(Rs, alpha_Rs, gamma_in)
 
-        if isinstance(r, int) or isinstance(r, float):
-            return self._num_integral_potential(r, Rs, kappa_s, gamma_in)
-        else:
-            # TODO: currently the numerical integral is done one by one. More efficient is sorting the radial list and
-            # then perform one numerical integral reading out to the radial points
-            f_ = []
-            for _r in r:
-                f_.append(self._num_integral_potential(_r, Rs, kappa_s, gamma_in))
-            return np.array(f_)
+        if np.ndim(r) == 0:
+            return self._num_integral_potential(float(r), Rs, kappa_s, gamma_in)
 
-    def _num_integral_potential(self, r, Rs, kappa_s, gamma_in):
-        """Compute the numerical integral of the potential.
+        r_flat = np.asarray(r, dtype=float).ravel()
+        r_unique, inv_idx = np.unique(r_flat, return_inverse=True)
+        pot_unique = np.empty_like(r_unique)
+        r_prev = 0.0
+        running = 0.0
+        for i, r_curr in enumerate(r_unique):
+            r_val = float(r_curr)
+            running += self._num_integral_potential(
+                r_val, Rs, kappa_s, gamma_in, r_start=r_prev
+            )
+            pot_unique[i] = running
+            r_prev = r_val
+        return pot_unique[inv_idx].reshape(np.shape(r))
 
-        :param r: radius of interest
+    def _num_integral_potential(self, r, Rs, kappa_s, gamma_in, r_start=0):
+        """Compute the numerical integral of the potential from ``r_start`` to ``r``.
+
+        :param r: upper radius of integration
         :type r: float
         :param Rs: scale radius
         :type Rs: float
         :param kappa_s: convergence at Rs
         :type kappa_s: float
-        :type alpha_Rs: float
         :param gamma_in: inner slope
         :type gamma_in: float
-        :return: potential at radius r
+        :param r_start: lower radius of integration (default 0)
+        :type r_start: float
+        :return: potential integral between r_start and r
         :rtype: float
         """
 
         def _integrand(x):
             return self._alpha(x, Rs, kappa_s, gamma_in)
 
-        return quad(_integrand, a=0, b=r)[0]
+        return quad(_integrand, a=r_start, b=r)[0]
 
     def derivatives(self, x, y, Rs, alpha_Rs, gamma_in, center_x=0, center_y=0):
         """Returns df/dx and df/dy of the function.
@@ -345,15 +353,14 @@ class GNFW(LensProfileBase):
         :return: integral
         :rtype: float
         """
-        if isinstance(x, int) or isinstance(x, float):
-            integral = quad(func, a=0, b=1, args=(x, gamma_in))[0]
-        else:
-            integral = np.zeros_like(x)
-
-            for i in range(len(x)):
-                integral[i] = quad(func, a=0, b=1, args=(x[i], gamma_in))[0]
-
-        return integral
+        if np.ndim(x) == 0:
+            return quad(func, a=0, b=1, args=(float(x), gamma_in))[0]
+        x_flat = np.asarray(x, dtype=float).ravel()
+        x_unique, inv_idx = np.unique(x_flat, return_inverse=True)
+        integral_unique = np.empty_like(x_unique)
+        for i, xi in enumerate(x_unique):
+            integral_unique[i] = quad(func, a=0, b=1, args=(float(xi), gamma_in))[0]
+        return integral_unique[inv_idx].reshape(np.shape(x))
 
     def _alpha_integrand(self, y, x, gamma_in):
         """Integrand of the deflection angel integral.

@@ -197,6 +197,44 @@ class TestGNFW(object):
 
         npt.assert_almost_equal(mass_3d_nfw, mass_3d_gnfw, decimal=8)
 
+    def test_2d_grid_and_gradient_consistency(self):
+        """Tests 2D array inputs and numerical gradient of `GNFW.function()`."""
+        Rs = 5.0
+        rho0 = 0.1
+        gamma_in = 1.0
+        alpha_Rs_nfw = self.nfw.rho02alpha(rho0, Rs)
+        alpha_Rs = self.gnfw.rho02alpha(rho0, Rs, gamma_in)
+
+        axis = np.linspace(-3.0, 3.0, 5)
+        xx, yy = np.meshgrid(axis, axis)
+
+        pot_gnfw = self.gnfw.function(xx, yy, Rs, alpha_Rs, gamma_in)
+        pot_nfw = self.nfw.function(xx, yy, Rs, alpha_Rs_nfw)
+        assert pot_gnfw.shape == xx.shape
+        npt.assert_almost_equal(pot_gnfw, pot_nfw, decimal=4)
+
+        fx_g, fy_g = self.gnfw.derivatives(xx, yy, Rs, alpha_Rs, gamma_in)
+        fx_n, fy_n = self.nfw.derivatives(xx, yy, Rs, alpha_Rs_nfw)
+        assert fx_g.shape == xx.shape
+        assert fy_g.shape == xx.shape
+        npt.assert_almost_equal(fx_g, fx_n, decimal=6)
+        npt.assert_almost_equal(fy_g, fy_n, decimal=6)
+
+        # Verify grad(psi) == derivatives for non-NFW inner slopes
+        eps = 1e-4
+        x0, y0 = 1.2, -0.8
+        for g_in in (0.5, 1.5):
+            a_rs = self.gnfw.rho02alpha(rho0, Rs, g_in)
+            fx, fy = self.gnfw.derivatives(x0, y0, Rs, a_rs, g_in)
+            psi_x = self.gnfw.function(
+                np.array([x0 - eps, x0 + eps]), np.array([y0, y0]), Rs, a_rs, g_in
+            )
+            psi_y = self.gnfw.function(
+                np.array([x0, x0]), np.array([y0 - eps, y0 + eps]), Rs, a_rs, g_in
+            )
+            npt.assert_almost_equal((psi_x[1] - psi_x[0]) / (2 * eps), fx, decimal=5)
+            npt.assert_almost_equal((psi_y[1] - psi_y[0]) / (2 * eps), fy, decimal=5)
+
 
 if __name__ == "__main__":
     pytest.main()

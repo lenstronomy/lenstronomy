@@ -21,6 +21,63 @@ class Testcnfw(object):
         pot2 = self.n.function(x=2, y=0, Rs=1, alpha_Rs=1)
         npt.assert_almost_equal(pot1 / pot2, 1, decimal=3)
 
+    def test_pot_arrays_and_gradient(self):
+        # 1D array matches scalar evaluation and small-core NFW limit
+        Rs, alpha_Rs, r_core_small = 5.0, 1.0, 0.001
+        x1 = np.linspace(0.5, 5.0, 8)
+        y1 = np.ones_like(x1)
+        pot_1d = self.cn.function(x1, y1, Rs=Rs, alpha_Rs=alpha_Rs, r_core=r_core_small)
+        pot_scalar = np.array(
+            [
+                self.cn.function(
+                    float(xi), float(yi), Rs=Rs, alpha_Rs=alpha_Rs, r_core=r_core_small
+                )
+                for xi, yi in zip(x1, y1)
+            ]
+        )
+        assert pot_1d.shape == x1.shape
+        npt.assert_almost_equal(pot_1d, pot_scalar, decimal=5)
+        pot_nfw_1d = self.n.function(x1, y1, Rs=Rs, alpha_Rs=alpha_Rs)
+        npt.assert_almost_equal(pot_1d / pot_nfw_1d, 1, decimal=2)
+
+        # 2D symmetric grid with floating-point ULP-adjacent radii (hits midpoint branch)
+        axis = np.linspace(-2.0, 2.0, 7)
+        xx, yy = np.meshgrid(axis, axis)
+        pot_2d = self.cn.function(xx, yy, Rs=Rs, alpha_Rs=alpha_Rs, r_core=0.5)
+        assert pot_2d.shape == xx.shape
+        npt.assert_almost_equal(pot_2d, pot_2d.T, decimal=10)
+        npt.assert_almost_equal(
+            pot_2d[0, 0],
+            self.cn.function(
+                float(xx[0, 0]), float(yy[0, 0]), Rs=Rs, alpha_Rs=alpha_Rs, r_core=0.5
+            ),
+            decimal=5,
+        )
+
+        # Verify grad(psi) == derivatives for finite cores
+        eps = 1e-4
+        x0, y0 = 1.4, -0.9
+        for r_core in (0.5, 2.0):
+            fx, fy = self.cn.derivatives(
+                x0, y0, Rs=Rs, alpha_Rs=alpha_Rs, r_core=r_core
+            )
+            psi_x = self.cn.function(
+                np.array([x0 - eps, x0 + eps]),
+                np.array([y0, y0]),
+                Rs=Rs,
+                alpha_Rs=alpha_Rs,
+                r_core=r_core,
+            )
+            psi_y = self.cn.function(
+                np.array([x0, x0]),
+                np.array([y0 - eps, y0 + eps]),
+                Rs=Rs,
+                alpha_Rs=alpha_Rs,
+                r_core=r_core,
+            )
+            npt.assert_almost_equal((psi_x[1] - psi_x[0]) / (2 * eps), fx, decimal=5)
+            npt.assert_almost_equal((psi_y[1] - psi_y[0]) / (2 * eps), fy, decimal=5)
+
     def _kappa_integrand(self, x, y, Rs, m0, r_core):
         return 2 * np.pi * x * self.cn.density_2d(x, y, Rs, m0, r_core)
 

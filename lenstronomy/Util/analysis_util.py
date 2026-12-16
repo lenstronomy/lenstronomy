@@ -70,7 +70,7 @@ def azimuthal_average(image, center=None):
     y, x = np.indices(image.shape)
 
     if not center:
-        center = np.array([(x.max() - x.min()) / 2.0, (x.max() - x.min()) / 2.0])
+        center = np.array([(x.max() - x.min()) / 2.0, (y.max() - y.min()) / 2.0])
 
     r = np.hypot(x - center[0], y - center[1])
 

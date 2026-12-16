@@ -56,28 +56,42 @@ class CNFW(LensProfileBase):
         r = np.sqrt(x_**2 + y_**2)
         r = np.maximum(r, self._s)
         rho0 = self._alpha2rho0(alpha_Rs=alpha_Rs, Rs=Rs, r_core=r_core)
-        if isinstance(r, int) or isinstance(r, float):
-            return self._num_integral_potential(r, Rs, rho0, r_core)
-        else:
-            # TODO: currently the numerical integral is done one by one. More efficient is sorting the radial list and
-            # then perform one numerical integral reading out to the radial points
-            f_ = []
-            for i in range(len(r)):
-                f_.append(self._num_integral_potential(r[i], Rs, rho0, r_core))
-            return np.array(f_)
+        if np.ndim(r) == 0:
+            return self._num_integral_potential(float(r), Rs, rho0, r_core)
 
-    def _num_integral_potential(self, r, Rs, rho0, r_core):
-        """
+        r_flat = np.asarray(r, dtype=float).ravel()
+        r_unique, inv_idx = np.unique(r_flat, return_inverse=True)
+        pot_unique = np.empty_like(r_unique)
+        r_prev = 0.0
+        running = 0.0
+        for i, r_curr in enumerate(r_unique):
+            r_val = float(r_curr)
+            dr = r_val - r_prev
+            if dr <= 1e-12 * max(1.0, r_val):
+                running += self.alpha_r(0.5 * (r_prev + r_val), Rs, rho0, r_core) * dr
+            else:
+                running += self._num_integral_potential(
+                    r_val, Rs, rho0, r_core, r_start=r_prev
+                )
+            pot_unique[i] = running
+            r_prev = r_val
+        return pot_unique[inv_idx].reshape(np.shape(r))
 
-        :param r:
-        :param r_core:
-        :return:
+    def _num_integral_potential(self, r, Rs, rho0, r_core, r_start=0):
+        """Compute the numerical integral of the potential from ``r_start`` to ``r``.
+
+        :param r: upper radius of integration
+        :param Rs: scale radius
+        :param rho0: density normalization
+        :param r_core: core radius
+        :param r_start: lower radius of integration (default 0)
+        :return: potential integral between r_start and r
         """
 
         def _integrand(x):
             return self.alpha_r(x, Rs, rho0, r_core)
 
-        f_ = quad(_integrand, 0, r)[0]
+        f_ = quad(_integrand, r_start, r)[0]
         return f_
 
     def derivatives(self, x, y, Rs, alpha_Rs, r_core, center_x=0, center_y=0):

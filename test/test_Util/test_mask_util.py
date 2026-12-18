@@ -28,6 +28,17 @@ def test_mask_half_moon():
     assert mask[0] == 0
 
 
+def test_mask_half_moon_across_branch_cut():
+    x, y = util.make_grid(num_pix=100, delta_pix=1)
+    kwargs = dict(center_x=0, center_y=0, r_in=5, r_out=30, delta_phi=1.0)
+    mask_0 = mask_util.mask_half_moon(-x, -y, phi0=0, **kwargs)
+    assert np.sum(mask_0) > 0
+    # the same wedge rotated by pi straddles the +-pi branch cut of the angle
+    for phi0 in [np.pi, -np.pi, 3 * np.pi]:
+        mask = mask_util.mask_half_moon(x, y, phi0=phi0, **kwargs)
+        np.testing.assert_array_equal(mask, mask_0)
+
+
 def test_mask_ellipse():
     x, y = util.make_grid(num_pix=100, delta_pix=1)
     mask = mask_util.mask_ellipse(x, y, center_x=0, center_y=0, a=10, b=20, angle=0)

@@ -118,7 +118,9 @@ def mask_half_moon(x, y, center_x, center_y, r_in, r_out, phi0=0, delta_phi=2 * 
     phi_max = phi0 + delta_phi / 2.0
     mask = np.zeros_like(x, dtype="int")
     if phi_max > phi_min:
-        mask[(R < r_out) & (R > r_in) & (phi > phi_min) & (phi < phi_max)] = 1
+        # angle from phi_min, wrapped so a wedge can cross the +-pi branch cut
+        dphi = (phi - phi_min) % (2 * np.pi)
+        mask[(R < r_out) & (R > r_in) & (dphi > 0) & (dphi < delta_phi)] = 1
     else:
         mask[(R < r_out) & (R > r_in) & (phi > phi_max)] = 1
         mask[(R < r_out) & (R > r_in) & (phi < phi_min)] = 1

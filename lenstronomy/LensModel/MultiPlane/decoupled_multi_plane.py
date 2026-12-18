@@ -56,13 +56,18 @@ class MultiPlaneDecoupled(MultiPlane):
         :param x0_interp: a function that maps an angular coordinate on the sky to the x
             coordinate of a physical position [Mpc] at the first lens plane
         :param y0_interp: same as x0_interp, but returns the y coordinate in Mpc
-        :param alpha_x_interp_list: a list of functions that take as input angular
-            coordinates (x, y) and returns the x-component of the deflection angle at
-            each coorindate
-        :param alpha_y_interp_list: same as alpha_x_interp_list, but returns the
-            y-component of the deflection angle at (x,y)
-        :param z_interp_list: a list of redshifts corresponding to the
-            alpha_x_interp_list and alpha_y_interp_list entries
+        :param alpha_x_interp_foreground: a function that takes the same angular
+            coordinates as x0_interp and returns the x-component of the deflection
+            angle from all deflectors at or below z_split, excluding the main
+            deflector
+        :param alpha_y_interp_foreground: same as alpha_x_interp_foreground, but
+            returns the y-component
+        :param alpha_x_interp_background: same as alpha_x_interp_foreground, but for
+            the deflectors above z_split
+        :param alpha_y_interp_background: same as alpha_x_interp_background, but
+            returns the y-component
+        :param z_split: float, redshift of the lens plane at which the deflection
+            field is split into foreground and background
         :param use_jax: bool, if True, uses deflector profiles from jaxtronomy. Can also
             be a list of bools, selecting which models in the lens_model_list to use
             from jaxtronomy

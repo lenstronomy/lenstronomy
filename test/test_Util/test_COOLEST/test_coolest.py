@@ -651,6 +651,61 @@ class TestCOOLESTinterface(object):
         folding_coolest(-95.0)
         folding_coolest(95.0)
 
+    def test_posterior_percentiles_of_flipped_x(self):
+        # COOLEST x is minus lenstronomy x, so its 16th percentile is minus
+        # lenstronomy's 84th
+        from coolest.template.classes.profiles.mass import PEMD, SIE
+        from coolest.template.classes.profiles.light import (
+            Sersic,
+            Shapelets,
+            LensedPS,
+        )
+        from lenstronomy.Util.coolest_update_util import (
+            pemd_update,
+            sie_update,
+            sersic_update,
+            shapelets_update,
+            lensed_point_source_update,
+        )
+
+        x = np.array([0.1, 0.2, 0.3, 0.4, 0.5])
+        p16, p50, p84 = np.quantile(-x, [0.16, 0.5, 0.84])
+        base = {"theta_E": 1.0, "gamma": 2.0, "e1": 0.1, "e2": 0.0}
+        base.update({"amp": 1.0, "R_sersic": 0.5, "n_sersic": 2.0})
+        base.update({"beta": 0.1, "n_max": 0, "center_y": 0.0})
+
+        cases = [
+            (pemd_update, PEMD(), "center_x"),
+            (sie_update, SIE(), "center_x"),
+            (sersic_update, Sersic(), "center_x"),
+            (shapelets_update, Shapelets(), "center_x"),
+        ]
+        for update, profile, name in cases:
+            kwargs = dict(base, center_x=0.3)
+            if update is shapelets_update:
+                kwargs["amp"] = np.array([1.0])
+            mcmc = []
+            for xi in x:
+                sample = dict(kwargs, center_x=xi)
+                mcmc.append(sample)
+            update(profile, kwargs, mcmc)
+            post = profile.parameters[name].posterior_stats
+            npt.assert_almost_equal(post.percentile_16th, p16)
+            npt.assert_almost_equal(post.median, p50)
+            npt.assert_almost_equal(post.percentile_84th, p84)
+
+        ps = LensedPS()
+        kwargs_ps = {
+            "point_amp": np.array([1.0]),
+            "ra_image": np.array([0.3]),
+            "dec_image": np.array([0.0]),
+        }
+        mcmc = [dict(kwargs_ps, ra_image=np.array([xi])) for xi in x]
+        lensed_point_source_update(ps, kwargs_ps, mcmc)
+        post = ps.parameters["ra_list"].posterior_stats
+        npt.assert_almost_equal(post.percentile_16th, [p16])
+        npt.assert_almost_equal(post.percentile_84th, [p84])
+
 
 class TestRaise(unittest.TestCase):
     def test_raise(self):

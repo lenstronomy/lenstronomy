@@ -262,12 +262,12 @@ def pemd_update(mass, kwargs_lens, kwargs_lens_mcmc=None):
             )
         )
 
-        cx = [arg["center_x"] for arg in kwargs_lens_mcmc]
+        cx = -np.array([arg["center_x"] for arg in kwargs_lens_mcmc])
         cx_mean = np.mean(cx)
         cx_16, cx_50, cx_84 = np.quantile(cx, [0.16, 0.5, 0.84])
         mass.parameters["center_x"].set_posterior(
             PosteriorStatistics(
-                -float(cx_mean), -float(cx_50), -float(cx_16), -float(cx_84)
+                float(cx_mean), float(cx_50), float(cx_16), float(cx_84)
             )
         )
 
@@ -337,12 +337,12 @@ def sie_update(mass, kwargs_lens, kwargs_lens_mcmc=None):
             )
         )
 
-        cx = [arg["center_x"] for arg in kwargs_lens_mcmc]
+        cx = -np.array([arg["center_x"] for arg in kwargs_lens_mcmc])
         cx_mean = np.mean(cx)
         cx_16, cx_50, cx_84 = np.quantile(cx, [0.16, 0.5, 0.84])
         mass.parameters["center_x"].set_posterior(
             PosteriorStatistics(
-                -float(cx_mean), -float(cx_50), -float(cx_16), -float(cx_84)
+                float(cx_mean), float(cx_50), float(cx_16), float(cx_84)
             )
         )
 
@@ -434,12 +434,12 @@ def sersic_update(light, kwargs_light, kwargs_light_mcmc=None):
             )
         )
 
-        cx = [arg["center_x"] for arg in kwargs_light_mcmc]
+        cx = -np.array([arg["center_x"] for arg in kwargs_light_mcmc])
         cx_mean = np.mean(cx)
         cx_16, cx_50, cx_84 = np.quantile(cx, [0.16, 0.5, 0.84])
         light.parameters["center_x"].set_posterior(
             PosteriorStatistics(
-                -float(cx_mean), -float(cx_50), -float(cx_16), -float(cx_84)
+                float(cx_mean), float(cx_50), float(cx_16), float(cx_84)
             )
         )
 
@@ -510,12 +510,12 @@ def shapelets_update(light, kwargs_light, kwargs_light_mcmc=None):
             )
         )
 
-        cx = [arg["center_x"] for arg in kwargs_light_mcmc]
+        cx = -np.array([arg["center_x"] for arg in kwargs_light_mcmc])
         cx_mean = np.mean(cx)
         cx_16, cx_50, cx_84 = np.quantile(cx, [0.16, 0.5, 0.84])
         light.parameters["center_x"].set_posterior(
             PosteriorStatistics(
-                -float(cx_mean), -float(cx_50), -float(cx_16), -float(cx_84)
+                float(cx_mean), float(cx_50), float(cx_16), float(cx_84)
             )
         )
 
@@ -562,15 +562,15 @@ def lensed_point_source_update(light, kwargs_ps, kwargs_ps_mcmc=None):
             )
         )
 
-        ra = [arg["ra_image"] for arg in kwargs_ps_mcmc]
+        ra = -np.array([arg["ra_image"] for arg in kwargs_ps_mcmc])
         ra_mean = np.mean(ra, axis=0)
         ra_16, ra_50, ra_84 = np.quantile(ra, [0.16, 0.5, 0.84], axis=0)
         light.parameters["ra_list"].set_posterior(
             PosteriorStatistics(
-                np.ndarray.tolist(-ra_mean),
-                np.ndarray.tolist(-ra_50),
-                np.ndarray.tolist(-ra_16),
-                np.ndarray.tolist(-ra_84),
+                np.ndarray.tolist(ra_mean),
+                np.ndarray.tolist(ra_50),
+                np.ndarray.tolist(ra_16),
+                np.ndarray.tolist(ra_84),
             )
         )
         dec = [arg["dec_image"] for arg in kwargs_ps_mcmc]

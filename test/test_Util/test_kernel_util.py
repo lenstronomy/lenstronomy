@@ -426,6 +426,18 @@ def test_match_kernel_sixe():
     assert ny == size
 
 
+def test_estimate_amp_non_square():
+    psf_kernel = np.zeros((11, 11))
+    psf_kernel[5, 5] = 1
+    # 20 rows (y) by 50 columns (x), source at x=30, y=10
+    data = np.zeros((20, 50))
+    data[10, 30] = 7
+    amp = kernel_util.estimate_amp(data, x_pos=30, y_pos=10, psf_kernel=psf_kernel)
+    npt.assert_almost_equal(amp, 7)
+    amp = kernel_util.estimate_amp(data.T, x_pos=10, y_pos=30, psf_kernel=psf_kernel)
+    npt.assert_almost_equal(amp, 7)
+
+
 def test_kernel_moffat():
     kernel = kernel_util.kernel_moffat(
         num_pix=10, delta_pix=0.1, fwhm=0.5, moffat_beta=1

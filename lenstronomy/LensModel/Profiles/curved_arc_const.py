@@ -78,7 +78,7 @@ class CurvedArcConstMST(LensProfileBase):
         :param center_y: center of source in image plane
         :return:
         """
-        raise NotImplemented(
+        raise NotImplementedError(
             "lensing potential for regularly curved arc is not implemented"
         )
 
@@ -199,7 +199,7 @@ class CurvedArcConst(LensProfileBase):
         :param center_y: center of source in image plane
         :return:
         """
-        raise NotImplemented(
+        raise NotImplementedError(
             "lensing potential for regularly curved arc is not implemented"
         )
 

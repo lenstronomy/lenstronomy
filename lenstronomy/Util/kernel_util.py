@@ -585,7 +585,7 @@ def estimate_amp(data, x_pos, y_pos, psf_kernel):
     :param psf_kernel:
     :return:
     """
-    num_pix_x, num_pix_y = np.shape(data)
+    num_pix_y, num_pix_x = np.shape(data)
     x_int = int(round(x_pos - 0.49999))
     y_int = int(round(y_pos - 0.49999))
     # TODO: make amplitude estimate not susceptible to rounding effects on which pixels to chose to estimate the amplitude

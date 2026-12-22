@@ -299,14 +299,12 @@ def make_grid_with_coordtransform(
     else:
         delta_x = delta_pix_eff
     if left_lower is True:
-        ra_grid = matrix[:, 0] * delta_x
-        dec_grid = matrix[:, 1] * delta_pix_eff
+        # the sub-pixels of the lower left pixel sit around (0, 0)
+        shift = (subgrid_res - 1) / 2.0
     else:
-        ra_grid = (matrix[:, 0] - (num_pix_eff - 1) / 2.0) * delta_x
-        dec_grid = (matrix[:, 1] - (num_pix_eff - 1) / 2.0) * delta_pix_eff
-    shift = (subgrid_res - 1) / (2.0 * subgrid_res) * delta_pix
-    ra_grid += -shift + center_ra
-    dec_grid += -shift + center_dec
+        shift = (num_pix_eff - 1) / 2.0
+    ra_grid = (matrix[:, 0] - shift) * delta_x + center_ra
+    dec_grid = (matrix[:, 1] - shift) * delta_pix_eff + center_dec
     ra_at_xy_0 = ra_grid[0]
     dec_at_xy_0 = dec_grid[0]
 

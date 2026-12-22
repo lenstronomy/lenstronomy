@@ -278,6 +278,29 @@ def test_grid_with_coords():
     assert dec_at_xy_0 == 3
 
 
+def test_grid_with_coords_subgrid():
+    # the sub-pixels of each pixel should average back to that pixel's center
+    num_pix = 4
+    delta_pix = 0.05
+    for left_lower in [False, True]:
+        for inverse in [False, True]:
+            kwargs = dict(
+                center_ra=0.3, center_dec=-0.2, left_lower=left_lower, inverse=inverse
+            )
+            ra, dec = util.make_grid_with_coordtransform(
+                num_pix, delta_pix, subgrid_res=1, **kwargs
+            )[:2]
+            for subgrid_res in [2, 3]:
+                ra_sub, dec_sub = util.make_grid_with_coordtransform(
+                    num_pix, delta_pix, subgrid_res=subgrid_res, **kwargs
+                )[:2]
+                n_sub = num_pix * subgrid_res
+                ra_av = util.averaging(util.array2image(ra_sub), n_sub, num_pix)
+                dec_av = util.averaging(util.array2image(dec_sub), n_sub, num_pix)
+                npt.assert_almost_equal(ra_av, util.array2image(ra))
+                npt.assert_almost_equal(dec_av, util.array2image(dec))
+
+
 def test_centered_coordinate_system():
     num_pix = 51
     delta_pix = 0.1

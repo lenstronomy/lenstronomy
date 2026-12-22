@@ -98,6 +98,33 @@ def test_make_grid():
     assert y_grid[0] == 0
 
 
+def test_make_grid_left_lower_subgrid():
+    # the sub-pixels of each pixel should average back to that pixel's center
+    num_pix = 4
+    delta_pix = 0.05
+    x, y = util.make_grid(num_pix, delta_pix, left_lower=True)
+    for subgrid_res in [2, 3]:
+        x_sub, y_sub = util.make_grid(
+            num_pix, delta_pix, subgrid_res=subgrid_res, left_lower=True
+        )
+        npt.assert_almost_equal(
+            x_sub[0], -delta_pix * (subgrid_res - 1) / 2 / subgrid_res
+        )
+        n_sub = num_pix * subgrid_res
+        x_av = util.averaging(util.array2image(x_sub), n_sub, num_pix)
+        y_av = util.averaging(util.array2image(y_sub), n_sub, num_pix)
+        npt.assert_almost_equal(x_av, util.array2image(x))
+        npt.assert_almost_equal(y_av, util.array2image(y))
+
+    # same grid as make_grid_with_coordtransform with the same settings
+    ra_grid, dec_grid = util.make_grid_with_coordtransform(
+        num_pix, delta_pix, subgrid_res=2, left_lower=True, inverse=False
+    )[:2]
+    x_sub, y_sub = util.make_grid(num_pix, delta_pix, subgrid_res=2, left_lower=True)
+    npt.assert_almost_equal(x_sub, ra_grid)
+    npt.assert_almost_equal(y_sub, dec_grid)
+
+
 def test_make_grid_transform():
     num_pix = 11
     theta = np.pi / 2

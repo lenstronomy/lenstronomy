@@ -195,6 +195,8 @@ def make_grid(num_pix, delta_pix, subgrid_res=1, left_lower=False):
         2-length sequence (first, second axis length) for a non-square grid.
     :param delta_pix: pixel size
     :param subgrid_res: sub-pixel resolution (default=1)
+    :param left_lower: if True, (0, 0) is the center of the lower left pixel instead
+        of the center of the grid
     :return: x, y position information in two 1d arrays
     """
     # Check num_pix is an integer, or 2-sequence of integers
@@ -218,9 +220,9 @@ def make_grid(num_pix, delta_pix, subgrid_res=1, left_lower=False):
     y_grid = np.repeat(np.arange(num_pix_eff[1]), num_pix_eff[0]) * delta_pix_eff
 
     if left_lower is True:
-        # Shift so (0, 0) is in the "lower left"
-        # Note this does not shift when subgrid_res = 1
-        shift = -1.0 / 2 + 1.0 / (2 * subgrid_res) * np.array([1, 1])
+        # Shift so (0, 0) is the center of the lower left pixel, with its
+        # sub-pixels around it. This does not shift when subgrid_res = 1
+        shift = delta_pix_eff * (subgrid_res - 1) / 2 * np.array([1, 1])
     else:
         # Shift so (0, 0) is centered
         shift = delta_pix_eff * (num_pix_eff - 1) / 2

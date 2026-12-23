@@ -119,6 +119,30 @@ def test_cutout_source_border():
     npt.assert_almost_equal(kernel_new[2, 2], kernel[2, 2], decimal=2)
 
 
+def test_cutout_source_non_square():
+    kernel_size = 7
+    kernel = kernel_util.kernel_gaussian(kernel_size, 1, fwhm=2)
+    # 20 rows (y) by 50 columns (x); (x, y, shift): the shifted cutouts fit
+    # inside the image, the others are cut by the far x or y edge
+    cases = [(44.3, 10.2, True), (47.0, 10.0, False), (5.0, 18.0, False)]
+    image = np.zeros((20, 50))
+    for x_pos, y_pos, _ in cases:
+        image = image_util.add_layer2image(image, x_pos, y_pos, kernel, order=1)
+    # zero-padding to a square keeps the pixel coordinates
+    image_square = np.zeros((50, 50))
+    image_square[:20, :] = image
+    for x_pos, y_pos, shift in cases:
+        for img, img_square, x, y in [
+            (image, image_square, x_pos, y_pos),
+            (image.T, image_square.T, y_pos, x_pos),
+        ]:
+            cutout = kernel_util.cutout_source(x, y, img, kernel_size, shift=shift)
+            cutout_square = kernel_util.cutout_source(
+                x, y, img_square, kernel_size, shift=shift
+            )
+            npt.assert_almost_equal(cutout, cutout_square)
+
+
 def test_cut_psf():
     image = np.ones((7, 7))
     psf_cut = kernel_util.cut_psf(image, 5)

@@ -194,15 +194,15 @@ class TestLightModel(object):
         output = self.LightModel.surface_brightness(
             x=1.0, y=1.0, kwargs_list=self.kwargs
         )
-        # old (without PL_SERSIC) was 2.647127; PL_SERSIC adds ~0.41936468445 at (1,1)
-        npt.assert_almost_equal(output, 3.066491823341393, decimal=6)
+        # old (without PL_SERSIC) was 2.647127; PL_SERSIC adds ~0.55626 at (1,1)
+        npt.assert_almost_equal(output, 3.2033877084961127, decimal=6)
 
     def test_surface_brightness_array(self):
         output = self.LightModel.surface_brightness(
             x=[1], y=[1], kwargs_list=self.kwargs
         )
-        # old (without PL_SERSIC) was 2.647127; PL_SERSIC adds ~0.41936468445 at (1,1)
-        npt.assert_almost_equal(output[0], 3.066491823341393, decimal=6)
+        # old (without PL_SERSIC) was 2.647127; PL_SERSIC adds ~0.55626 at (1,1)
+        npt.assert_almost_equal(output[0], 3.2033877084961127, decimal=6)
 
     def test_functions_split(self):
         output = self.LightModel.functions_split(x=1.0, y=1.0, kwargs_list=self.kwargs)

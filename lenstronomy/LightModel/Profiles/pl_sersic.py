@@ -4,7 +4,7 @@ __author__ = "Guanhua Rui,  Wei Du"
 
 import numpy as np
 
-# from lenstronomy.LensModel.Profiles.sersic_utils import SersicUtil
+from lenstronomy.LensModel.Profiles.sersic_utils import SersicUtil
 from lenstronomy.Util.package_util import exporter
 from lenstronomy.Util import param_util
 from scipy.special import gamma, hyp2f1, gammaincc
@@ -81,9 +81,8 @@ class PL_Sersic(object):
         :return: scale radius s
         """
         u, nu = self.calculate_u_nu(n_sersic)
-        k = (2 * n_sersic) ** (
-            1 / n_sersic
-        )  # Based on the relationship for k from the literature
+        # k = b_n, so that R_sersic encloses half of the light of exp[-(R/s)^nu]
+        k = SersicUtil.b_n(n_sersic)
         s = R_sersic / k**n_sersic
         return s, u, nu
 

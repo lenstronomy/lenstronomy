@@ -273,6 +273,20 @@ class TestAnisotropy(object):
             atol=1e-6,
         )
 
+        # non-logistic constant anisotropy should match constant logistic under axi_cyl
+        aniso_const = Anisotropy(anisotropy_type="const")
+        jampy_const_cyl = aniso_const.jampy_beta({"beta": beta}, symmetry="axi_cyl")
+        r_vals = np.array([0.1, 0.8, 1.5])
+        for theta in (
+            np.ones(3) * np.pi / 2,
+            np.zeros(3),
+            np.array([0.05, 0.1, 0.2]),
+        ):
+            beta_const_out, deriv_const_out = jampy_const_cyl(r_vals, theta)
+            beta_log_out, deriv_log_out = jampy_func_cyl(r_vals, theta)
+            npt.assert_allclose(beta_const_out, beta_log_out, atol=1e-6)
+            npt.assert_allclose(deriv_const_out, deriv_log_out, atol=1e-6)
+
 
 class TestRaise(unittest.TestCase):
     def test_raise(self):

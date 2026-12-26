@@ -205,17 +205,17 @@ class TNFW(LensProfileBase):
         """
         x = r * Rs**-1
         x = np.maximum(x, self._s)
+        tau = r_trunc / Rs
+        t2 = tau**2
         func = (
-            r_trunc**2
+            t2
+            / (1 + t2) ** 2
             * (
-                -2 * x * (1 + r_trunc**2)
-                + 4 * (1 + x) * r_trunc * np.arctan(x / r_trunc)
-                - 2 * (1 + x) * (-1 + r_trunc**2) * np.log(Rs)
-                + 2 * (1 + x) * (-1 + r_trunc**2) * np.log(Rs * (1 + x))
-                + 2 * (1 + x) * (-1 + r_trunc**2) * np.log(Rs * r_trunc)
-                - (1 + x) * (-1 + r_trunc**2) * np.log(Rs**2 * (x**2 + r_trunc**2))
+                (t2 - 1) * np.log((1 + x) * tau / np.sqrt(x**2 + t2))
+                + 2 * tau * np.arctan(x / tau)
+                - (1 + t2) * x / (1 + x)
             )
-        ) / (2.0 * (1 + x) * (1 + r_trunc**2) ** 2)
+        )
 
         m_3d = 4 * np.pi * Rs**3 * rho0 * func
         return m_3d

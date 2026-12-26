@@ -7,6 +7,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import numpy.testing as npt
 import pytest
+from scipy.integrate import quad
 
 
 class TestTNFW(object):
@@ -107,6 +108,27 @@ class TestTNFW(object):
         kappa_t = self.tnfw.density_2d(x, y, Rs, alpha_Rs, r_trunc)
         kappa = self.nfw.density_2d(x, y, Rs, alpha_Rs)
         np.testing.assert_almost_equal(kappa, kappa_t, 5)
+
+    @pytest.mark.parametrize("Rs", [0.2, 1.0, 5.0])
+    @pytest.mark.parametrize("r_trunc", [0.5, 3.0])
+    def test_mass_3d(self, Rs, r_trunc):
+        rho0 = 1.3
+        r = np.array([0.1, 1.0, 10.0])
+        mass_num = [
+            quad(
+                lambda s: 4 * np.pi * s**2 * self.tnfw.density(s, Rs, rho0, r_trunc),
+                0,
+                r_i,
+            )[0]
+            for r_i in r
+        ]
+        mass = self.tnfw.mass_3d(r, Rs, rho0, r_trunc)
+        npt.assert_allclose(mass, mass_num, rtol=1e-6)
+
+    def test_mass_3d_nfw_limit(self):
+        r = np.array([0.1, 1.0, 10.0])
+        mass = self.tnfw.mass_3d(r, Rs=2.0, rho0=1.3, r_trunc=1e8)
+        npt.assert_allclose(mass, self.nfw.mass_3d(r, Rs=2.0, rho0=1.3), rtol=1e-6)
 
     def test_transform(self):
         rho0, Rs = 1, 2

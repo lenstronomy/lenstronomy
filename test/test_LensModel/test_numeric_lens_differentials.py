@@ -304,6 +304,8 @@ class TestNumericsProfile(object):
         kwargs = {"theta_E": 0.5, "r_trunc": 2.0}
         lens_model = ["SIS_TRUNCATED"]
         self.assert_differentials(lens_model, kwargs)
+        kwargs = {"theta_E": 0.5, "r_trunc": 2.0, "center_x": 0.4, "center_y": -0.7}
+        self.assert_differentials(lens_model, kwargs)
 
     def test_spep(self):
         kwargs = {"theta_E": 0.5, "gamma": 1.9, "e1": 0.04, "e2": -0.1}

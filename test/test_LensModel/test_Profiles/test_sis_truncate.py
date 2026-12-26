@@ -75,6 +75,30 @@ class TestSIS_truncate(object):
         npt.assert_almost_equal(values[3][1], 0.06920997883030823, decimal=9)
         npt.assert_almost_equal(values[1][1], -0.18973665961010272, decimal=9)
 
+    def test_hessian_shifted_center(self):
+        # one point in each of the three radial regimes
+        x = np.array([0.5, 1.2, 3.0])
+        y = np.array([0.3, 0.6, 1.0])
+        center_x, center_y = 1.0, -1.0
+        hessian = self.SIS.hessian(x, y, theta_E=1.0, r_trunc=1.0)
+        hessian_shifted = self.SIS.hessian(
+            x + center_x,
+            y + center_y,
+            theta_E=1.0,
+            r_trunc=1.0,
+            center_x=center_x,
+            center_y=center_y,
+        )
+        npt.assert_allclose(hessian_shifted, hessian, atol=1e-10)
+
+    def test_truncation_boundaries(self):
+        r = np.array([1.0, 2.0])
+        zeros = np.zeros_like(r)
+        values = self.SIS.function(r, zeros, theta_E=1.0, r_trunc=1.0)
+        npt.assert_allclose(values, [1.0, 1.5])
+        f_xx, _, _, _ = self.SIS.hessian(r, zeros, theta_E=1.0, r_trunc=1.0)
+        npt.assert_allclose(f_xx, [-1.0, 0.0])
+
 
 if __name__ == "__main__":
     pytest.main()

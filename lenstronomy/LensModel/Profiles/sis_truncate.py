@@ -63,12 +63,12 @@ class SIS_truncate(LensProfileBase):
         else:
             f_ = np.zeros_like(r)
             f_[r < r_trunc] = theta_E * r[r < r_trunc]
-            r_ = r[(r < 2 * r_trunc) & (r > r_trunc)]
-            f_[(r < 2 * r_trunc) & (r > r_trunc)] = (
+            r_ = r[(r < 2 * r_trunc) & (r >= r_trunc)]
+            f_[(r < 2 * r_trunc) & (r >= r_trunc)] = (
                 theta_E * r_trunc
                 + 1.0 / 2 * theta_E * (3 - r_ / r_trunc) * (r_ - r_trunc)
             )
-            f_[r > 2 * r_trunc] = 3.0 / 2 * theta_E * r_trunc
+            f_[r >= 2 * r_trunc] = 3.0 / 2 * theta_E * r_trunc
         return f_
 
     def derivatives(self, x, y, theta_E, r_trunc, center_x=0, center_y=0):
@@ -108,7 +108,7 @@ class SIS_truncate(LensProfileBase):
         y_shift = y - center_y
         dphi_dr = self._dphi_dr(x_shift, y_shift, theta_E, r_trunc)
         d2phi_dr2 = self._d2phi_dr2(x_shift, y_shift, theta_E, r_trunc)
-        dr_dx, dr_dy = self._dr_dx(x, y)
+        dr_dx, dr_dy = self._dr_dx(x_shift, y_shift)
         d2r_dx2, d2r_dy2, d2r_dxy = self._d2r_dx2(x_shift, y_shift)
         f_xx = d2r_dx2 * dphi_dr + dr_dx**2 * d2phi_dr2
         f_yy = d2r_dy2 * dphi_dr + dr_dy**2 * d2phi_dr2
@@ -164,8 +164,8 @@ class SIS_truncate(LensProfileBase):
         else:
             a = np.zeros_like(r)
             a[r < r_trunc] = 0
-            a[(r < 2 * r_trunc) & (r > r_trunc)] = -theta_E / r_trunc
-            a[r > 2 * r_trunc] = 0
+            a[(r < 2 * r_trunc) & (r >= r_trunc)] = -theta_E / r_trunc
+            a[r >= 2 * r_trunc] = 0
         return a
 
     def _dr_dx(self, x, y):

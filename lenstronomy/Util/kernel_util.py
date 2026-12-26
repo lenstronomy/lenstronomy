@@ -152,12 +152,9 @@ def subgrid_kernel(kernel, subgrid_res, odd=False, num_iter=100):
     if subgrid_res == 1:
         return kernel
     norm_kernel = np.sum(kernel)
-    kernel_input = copy.deepcopy(kernel) / norm_kernel
+    kernel_target = kernel / norm_kernel
+    kernel_input = copy.deepcopy(kernel_target)
     nx, ny = np.shape(kernel)
-    d_x = 1.0 / nx
-    x_in = np.linspace(d_x / 2, 1 - d_x / 2, nx)
-    d_y = 1.0 / nx
-    y_in = np.linspace(d_y / 2, 1 - d_y / 2, ny)
     nx_new = nx * subgrid_res
     ny_new = ny * subgrid_res
     if odd is True:
@@ -166,10 +163,11 @@ def subgrid_kernel(kernel, subgrid_res, odd=False, num_iter=100):
         if ny_new % 2 == 0:
             ny_new -= 1
 
-    d_x_new = 1.0 / nx_new
-    d_y_new = 1.0 / ny_new
-    x_out = np.linspace(d_x_new / 2.0, 1 - d_x_new / 2.0, nx_new)
-    y_out = np.linspace(d_y_new / 2.0, 1 - d_y_new / 2.0, ny_new)
+    # positions relative to the center in units of the original pixels
+    x_in = np.arange(nx) - (nx - 1) / 2.0
+    y_in = np.arange(ny) - (ny - 1) / 2.0
+    x_out = (np.arange(nx_new) - (nx_new - 1) / 2.0) / subgrid_res
+    y_out = (np.arange(ny_new) - (ny_new - 1) / 2.0) / subgrid_res
 
     kernel_subgrid = image_util.re_size_array(x_in, y_in, kernel_input, x_out, y_out)
     kernel_subgrid = kernel_norm(kernel_subgrid)
@@ -179,7 +177,8 @@ def subgrid_kernel(kernel, subgrid_res, odd=False, num_iter=100):
             kernel_pixel = averaging_even_kernel(kernel_subgrid, subgrid_res)
         else:
             kernel_pixel = util.averaging(kernel_subgrid, num_grid=nx_new, num_pix=nx)
-        delta = kernel - kernel_pixel
+        # the averages are multiplied with the number of sub-pixels to preserve the flux
+        delta = kernel_target - kernel_pixel * subgrid_res**2
         temp_kernel = kernel_input + delta
         kernel_subgrid = image_util.re_size_array(
             x_in, y_in, temp_kernel, x_out, y_out
@@ -193,10 +192,10 @@ def subgrid_kernel(kernel, subgrid_res, odd=False, num_iter=100):
     # print(np.shape(kernel_subgrid))
     # whatever has not been matched is added to zeroth order (in squares of the undersampled PSF)
     if subgrid_res % 2 == 0:
-        return kernel_subgrid
+        return kernel_subgrid * norm_kernel
     kernel_pixel = util.averaging(kernel_subgrid, num_grid=nx_new, num_pix=nx)
     kernel_pixel = kernel_norm(kernel_pixel)
-    delta_kernel = kernel_pixel - kernel_norm(kernel)
+    delta_kernel = kernel_pixel - kernel_target
     id = np.ones((subgrid_res, subgrid_res))
     delta_kernel_sub = np.kron(delta_kernel, id) / subgrid_res**2
     return kernel_norm(kernel_subgrid - delta_kernel_sub) * norm_kernel

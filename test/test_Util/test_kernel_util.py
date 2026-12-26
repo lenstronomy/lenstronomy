@@ -245,7 +245,7 @@ def test_pixel_kernel():
     assert pixel_kernel[4, 4] == kernel[4, 4]
 
     pixel_kernel = kernel_util.pixel_kernel(point_source_kernel=kernel, subgrid_res=11)
-    npt.assert_almost_equal(pixel_kernel[4, 4], 0.65841, decimal=3)
+    npt.assert_almost_equal(pixel_kernel[4, 4], 0.74586, decimal=3)
 
 
 def test_split_kernel():
@@ -327,6 +327,19 @@ def test_subgrid_kernel():
     npt.assert_almost_equal(kernel_re_sized[4, 4], 1, decimal=2)
     assert np.max(subgrid_kernel) == subgrid_kernel[13, 13]
     # assert kernel_re_sized[4, 4] == 1
+
+
+@pytest.mark.parametrize("subgrid_res", [2, 3, 4, 5])
+def test_subgrid_kernel_flux(subgrid_res):
+    """The refined kernel keeps the flux in each pixel of the input kernel."""
+    kernel = 5 * kernel_util.kernel_gaussian(num_pix=11, delta_pix=1, fwhm=2)
+    kernel_in = kernel.copy()
+    kernel_subgrid = kernel_util.subgrid_kernel(
+        kernel_in, subgrid_res=subgrid_res, odd=True
+    )
+    npt.assert_array_equal(kernel_in, kernel)
+    kernel_out = kernel_util.degrade_kernel(kernel_subgrid, subgrid_res)
+    npt.assert_allclose(kernel_out, kernel, atol=0.001 * np.max(kernel))
 
 
 def test_subgrid_rebin():

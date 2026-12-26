@@ -311,6 +311,7 @@ class Galkin(GalkinModel, GalkinObservation):
             sigma2_IRs[i], IRs[i] = self.numerics.I_R_sigma2_and_IR(
                 R, kwargs_mass, kwargs_light, kwargs_anisotropy
             )
+        self.numerics.delete_cache()
 
         log10_Rs = np.log10(Rs)
         log10_sigma2_IRs = np.log10(sigma2_IRs)

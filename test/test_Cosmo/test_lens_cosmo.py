@@ -78,6 +78,12 @@ class TestLensCosmo(object):
         npt.assert_almost_equal(c_out, c, decimal=3)
         npt.assert_almost_equal(np.log10(M200), np.log10(M), decimal=4)
 
+        # compact subhalo
+        M, c = 1e9, 80
+        Rs_angle, alpha_Rs = self.lensCosmo.nfw_physical2angle(M, c)
+        _, _, c_out, _, M200 = self.lensCosmo.nfw_angle2physical(Rs_angle, alpha_Rs)
+        npt.assert_allclose([c_out, M200], [c, M], rtol=1e-5)
+
     def test_gnfw_angle2physical(self):
         Rs_angle = 6.0
         alpha_Rs = 1.0

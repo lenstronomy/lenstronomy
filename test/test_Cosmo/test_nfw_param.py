@@ -14,7 +14,7 @@ class TestNFWParam(object):
     def setup_method(self):
         cosmo = FlatLambdaCDM(H0=70, Om0=0.3, Ob0=0.05)
         self.nfwParam = NFWParam(cosmo=cosmo)
-        self.z = 0.5  # needed fixed redshift for the inversion function
+        self.z = 0.5
 
     def test_rho0_c(self):
         c_list = [0.1, 1, 4, 10, 20]
@@ -23,6 +23,13 @@ class TestNFWParam(object):
             c_out = self.nfwParam.c_rho0(rho0, z=self.z)
             print(c, "c")
             npt.assert_almost_equal(c_out, c, decimal=3)
+
+    def test_c_rho0(self):
+        """One instance inverts rho0_c() for several redshifts and compact halos."""
+        for z in [0.5, 2, 0]:
+            for c in [0.1, 5, 50, 500]:
+                rho0 = self.nfwParam.rho0_c(c, z=z)
+                npt.assert_allclose(self.nfwParam.c_rho0(rho0, z=z), c, rtol=1e-5)
 
     def test_rhoc_z(self):
         z = 0

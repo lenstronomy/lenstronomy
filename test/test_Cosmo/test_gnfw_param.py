@@ -15,7 +15,7 @@ class TestGNFWParam(object):
     def setup_method(self):
         self.gnfwParam = GNFWParam(cosmo=None)
         self.nfwParam = NFWParam(cosmo=None)
-        self.z = 0.5  # needed fixed redshift for the inversion function
+        self.z = 0.5
 
     def test_rho0_c(self):
         c_list = [0.1, 1, 4, 10, 20]
@@ -28,6 +28,15 @@ class TestGNFWParam(object):
             nfw_rho0 = self.nfwParam.rho0_c(c, z=self.z)
             gnfw_rho0 = self.gnfwParam.rho0_c(c, z=self.z, gamma_in=1)
             npt.assert_almost_equal(nfw_rho0 / gnfw_rho0, 1.0, decimal=10)
+
+    def test_c_rho0(self):
+        """One instance inverts rho0_c() for several redshifts and compact halos."""
+        for z in [0.5, 2, 0]:
+            for gamma_in in [0.5, 1, 2.5]:
+                for c in [0.1, 5, 50, 500]:
+                    rho0 = self.gnfwParam.rho0_c(c, z=z, gamma_in=gamma_in)
+                    c_out = self.gnfwParam.c_rho0(rho0, z=z, gamma_in=gamma_in)
+                    npt.assert_allclose(c_out, c, rtol=1e-5)
 
     def test_M_r200(self):
         r200 = 200

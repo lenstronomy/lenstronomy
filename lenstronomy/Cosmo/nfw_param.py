@@ -103,13 +103,15 @@ class NFWParam(object):
         :rtype: float
         """
         if not hasattr(self, "_c_rho0_interp"):
-            c_array = np.linspace(0.1, 30, 100)
-            rho0_array = self.rho0_c(c_array, z)
+            # rho0_c() is proportional to the critical density. In units of the critical
+            # density, one interpolation holds for all redshifts.
+            c_array = np.geomspace(1e-3, 1e4, 400)
+            rho0_array = self.rho0_c(c_array, z) / self.rhoc_z(z)
 
             self._c_rho0_interp = interpolate.InterpolatedUnivariateSpline(
                 rho0_array, c_array, w=None, bbox=[None, None], k=3
             )
-        return self._c_rho0_interp(rho0)
+        return self._c_rho0_interp(rho0 / self.rhoc_z(z))
 
     @staticmethod
     def c_M_z(M, z):

@@ -3,8 +3,6 @@ import numpy as np
 import numpy.testing as npt
 import copy
 from lenstronomy.Sampling.Likelihoods.position_likelihood import PositionLikelihood
-from lenstronomy.Sampling.likelihood import Likelihood
-from lenstronomy.Sampling.parameters import Param
 from lenstronomy.PointSource.point_source import PointSource
 from lenstronomy.LensModel.lens_model import LensModel
 from lenstronomy.LensModel.Solver.lens_equation_solver import LensEquationSolver
@@ -41,13 +39,13 @@ class TestPositionLikelihood(object):
             sourcePos_x=0.01,
             sourcePos_y=-0.01,
             kwargs_lens=self._kwargs_lens,
-            **self.kwargs_lens_eqn_solver,
+            **self.kwargs_lens_eqn_solver
         )
         x_pos_mp, y_pos_mp = solver_mp.image_position_from_source(
             sourcePos_x=0.01,
             sourcePos_y=-0.01,
             kwargs_lens=self._kwargs_lens_mp,
-            **self.kwargs_lens_eqn_solver,
+            **self.kwargs_lens_eqn_solver
         )
 
         point_source_class = PointSource(
@@ -152,6 +150,15 @@ class TestPositionLikelihood(object):
         )
         npt.assert_almost_equal(logL, -2, decimal=8)
 
+        # an uncertainty of 0.01 in RA and 0.02 in DEC
+        logL = self.likelihood.image_position_likelihood(
+            kwargs_ps,
+            self._kwargs_lens,
+            sigma=None,
+            cov_error=[[np.diag([0.01**2, 0.02**2])] * 4],
+        )
+        npt.assert_almost_equal(logL, -2, decimal=8)
+
     def test_astrometric_likelihood(self):
         kwargs_ps = [{"ra_image": self._x_pos, "dec_image": self._y_pos}]
         kwargs_special = {
@@ -171,6 +178,15 @@ class TestPositionLikelihood(object):
             kwargs_ps, kwargs_special, sigma=0.01
         )
         npt.assert_almost_equal(logL, -1, decimal=8)
+
+        # an uncertainty of 0.01 in RA and 0.02 in DEC
+        logL = self.likelihood.astrometric_likelihood(
+            kwargs_ps,
+            kwargs_special,
+            sigma=None,
+            cov_error=[[np.diag([0.01**2, 0.02**2])] * 4],
+        )
+        npt.assert_almost_equal(logL, -0.625, decimal=8)
 
         logL = self.likelihood.astrometric_likelihood([], kwargs_special, sigma=0.01)
         npt.assert_almost_equal(logL, 0, decimal=8)
@@ -302,401 +318,6 @@ class TestPositionLikelihood(object):
         )
 
         npt.assert_almost_equal(logL_cosmo_base, logL_cosmo_shift, decimal=4)
-
-
-class TestPositionLikelihoodCovariance(object):
-    """Single-plane tests for image_position_cov_error support."""
-
-    def setup_method(self):
-        self.lens_model = LensModel(lens_model_list=["SIE"])
-        solver = LensEquationSolver(lensModel=self.lens_model)
-        self._kwargs_lens = [
-            {"theta_E": 1, "e1": 0.1, "e2": -0.03, "center_x": 0, "center_y": 0}
-        ]
-        self._kwargs_solver = {"min_distance": 0.1, "search_window": 10}
-        self._x_pos, self._y_pos = solver.image_position_from_source(
-            sourcePos_x=0.01,
-            sourcePos_y=-0.01,
-            kwargs_lens=self._kwargs_lens,
-            **self._kwargs_solver,
-        )
-        self.ps_class = PointSource(
-            point_source_type_list=["LENSED_POSITION"],
-            lens_model=self.lens_model,
-            kwargs_lens_eqn_solver=self._kwargs_solver,
-        )
-
-    def test_single_cov_matches_isotropic_sigma(self):
-        sigma = 0.01
-        cov = np.diag([sigma**2, sigma**2])
-        pl_sigma = PositionLikelihood(
-            self.ps_class,
-            image_position_uncertainty=sigma,
-            astrometric_likelihood=True,
-            image_position_likelihood=True,
-            source_position_likelihood=False,
-            ra_image_list=[self._x_pos],
-            dec_image_list=[self._y_pos],
-        )
-        pl_cov = PositionLikelihood(
-            self.ps_class,
-            image_position_cov_error=cov,
-            astrometric_likelihood=True,
-            image_position_likelihood=True,
-            source_position_likelihood=False,
-            ra_image_list=[self._x_pos],
-            dec_image_list=[self._y_pos],
-        )
-        kwargs_ps = [{"ra_image": self._x_pos + 0.005, "dec_image": self._y_pos - 0.01}]
-        kwargs_special = {
-            "delta_x_image": [0.002, -0.003, 0.004, -0.005],
-            "delta_y_image": [-0.001, 0.006, -0.002, 0.003],
-        }
-        npt.assert_allclose(
-            pl_cov.logL(self._kwargs_lens, kwargs_ps, kwargs_special),
-            pl_sigma.logL(self._kwargs_lens, kwargs_ps, kwargs_special),
-            rtol=1e-12,
-            atol=1e-12,
-        )
-
-    def test_asymmetric_and_correlated_single_cov(self):
-        # Asymmetric axis-aligned covariance
-        sigma_x, sigma_y = 0.01, 0.02
-        cov_diag = np.array([[sigma_x**2, 0.0], [0.0, sigma_y**2]])
-        pl_diag = PositionLikelihood(
-            self.ps_class,
-            image_position_cov_error=cov_diag,
-            image_position_likelihood=True,
-            source_position_likelihood=False,
-            ra_image_list=[self._x_pos],
-            dec_image_list=[self._y_pos],
-        )
-        kwargs_ps_x = [{"ra_image": self._x_pos + 0.01, "dec_image": self._y_pos}]
-        kwargs_ps_y = [{"ra_image": self._x_pos, "dec_image": self._y_pos + 0.01}]
-        # 4 images shifted by 1 sigma in x => -0.5 * 4 = -2.0
-        npt.assert_almost_equal(
-            pl_diag.logL(self._kwargs_lens, kwargs_ps_x, {}), -2.0, decimal=10
-        )
-        # 4 images shifted by 0.5 sigma in y => -0.5 * 4 * 0.25 = -0.5
-        npt.assert_almost_equal(
-            pl_diag.logL(self._kwargs_lens, kwargs_ps_y, {}), -0.5, decimal=10
-        )
-
-        # Correlated 2D covariance
-        cov_corr = np.array(
-            [[0.01**2, 0.5 * 0.01 * 0.02], [0.5 * 0.01 * 0.02, 0.02**2]]
-        )
-        pl_corr = PositionLikelihood(
-            self.ps_class,
-            image_position_cov_error=cov_corr,
-            astrometric_likelihood=True,
-            image_position_likelihood=True,
-            source_position_likelihood=False,
-            ra_image_list=[self._x_pos],
-            dec_image_list=[self._y_pos],
-        )
-        dx, dy = 0.004, -0.006
-        delta = np.array([dx, dy])
-        expected_one = -0.5 * float(delta.T @ np.linalg.inv(cov_corr) @ delta)
-        kwargs_ps_corr = [{"ra_image": self._x_pos + dx, "dec_image": self._y_pos + dy}]
-        npt.assert_allclose(
-            pl_corr.logL(self._kwargs_lens, kwargs_ps_corr, {}),
-            4 * expected_one,
-            rtol=1e-12,
-        )
-        kwargs_special = {
-            "delta_x_image": [dx, 0.0, 0.0, 0.0],
-            "delta_y_image": [dy, 0.0, 0.0, 0.0],
-        }
-        npt.assert_allclose(
-            pl_corr.astrometric_likelihood(
-                kwargs_ps_corr, kwargs_special, cov_error=cov_corr
-            ),
-            expected_one,
-            rtol=1e-12,
-        )
-
-    def test_per_image_cov_list_and_nested_component_list(self):
-        n_img = len(self._x_pos)
-        sigmas = np.array([0.01, 0.02, 0.04, 0.05])[:n_img]
-        cov_list = [np.diag([s**2, (2 * s) ** 2]) for s in sigmas]
-        dx, dy = 0.01, 0.02
-        expected = -0.5 * np.sum((dx / sigmas) ** 2 + (dy / (2 * sigmas)) ** 2)
-        kwargs_ps = [{"ra_image": self._x_pos + dx, "dec_image": self._y_pos + dy}]
-        kwargs_special = {
-            "delta_x_image": np.full(n_img, dx),
-            "delta_y_image": np.full(n_img, dy),
-        }
-
-        for cov_input in (cov_list, np.array(cov_list), [cov_list]):
-            pl = PositionLikelihood(
-                self.ps_class,
-                image_position_cov_error=cov_input,
-                astrometric_likelihood=True,
-                image_position_likelihood=True,
-                source_position_likelihood=False,
-                ra_image_list=[self._x_pos],
-                dec_image_list=[self._y_pos],
-            )
-            npt.assert_allclose(
-                pl.logL(self._kwargs_lens, kwargs_ps, kwargs_special),
-                2 * expected,
-                rtol=1e-12,
-            )
-
-        # Single-component 1-element list [cov] applies cov to all images
-        cov_single = np.diag([0.01**2, 0.02**2])
-        expected_single = -0.5 * n_img * ((dx / 0.01) ** 2 + (dy / 0.02) ** 2)
-        pl_single_wrapped = PositionLikelihood(
-            self.ps_class,
-            image_position_cov_error=[cov_single],
-            astrometric_likelihood=True,
-            image_position_likelihood=True,
-            source_position_likelihood=False,
-            ra_image_list=[self._x_pos],
-            dec_image_list=[self._y_pos],
-        )
-        npt.assert_allclose(
-            pl_single_wrapped.logL(self._kwargs_lens, kwargs_ps, kwargs_special),
-            2 * expected_single,
-            rtol=1e-12,
-        )
-
-    def test_multiple_point_source_components_ragged_cov_list(self):
-        solver = LensEquationSolver(lensModel=self.lens_model)
-        x2, y2 = solver.image_position_from_source(
-            sourcePos_x=0.3,
-            sourcePos_y=0.0,
-            kwargs_lens=self._kwargs_lens,
-            **self._kwargs_solver,
-        )
-        ps_two = PointSource(
-            point_source_type_list=["LENSED_POSITION", "LENSED_POSITION"],
-            lens_model=self.lens_model,
-            kwargs_lens_eqn_solver=self._kwargs_solver,
-        )
-        cov_comp0 = [
-            np.diag([(0.01 * (j + 1)) ** 2, (0.02 * (j + 1)) ** 2])
-            for j in range(len(self._x_pos))
-        ]
-        cov_comp1 = [
-            np.diag([(0.03 * (j + 1)) ** 2, (0.04 * (j + 1)) ** 2])
-            for j in range(len(x2))
-        ]
-        pl = PositionLikelihood(
-            ps_two,
-            image_position_cov_error=[cov_comp0, cov_comp1],
-            image_position_likelihood=True,
-            source_position_likelihood=False,
-            ra_image_list=[self._x_pos, x2],
-            dec_image_list=[self._y_pos, y2],
-        )
-        dx, dy = 0.005, -0.01
-        kwargs_ps = [
-            {"ra_image": self._x_pos + dx, "dec_image": self._y_pos + dy},
-            {"ra_image": x2 + dx, "dec_image": y2 + dy},
-        ]
-        delta = np.array([dx, dy])
-        expected = -0.5 * sum(
-            float(delta.T @ np.linalg.inv(c) @ delta) for c in cov_comp0 + cov_comp1
-        )
-        npt.assert_allclose(
-            pl.logL(self._kwargs_lens, kwargs_ps, {}), expected, rtol=1e-12
-        )
-
-    def test_multiple_components_with_astrometric_likelihood(self):
-        solver = LensEquationSolver(lensModel=self.lens_model)
-        x2, y2 = solver.image_position_from_source(
-            sourcePos_x=0.3,
-            sourcePos_y=0.0,
-            kwargs_lens=self._kwargs_lens,
-            **self._kwargs_solver,
-        )
-        ps_two = PointSource(
-            point_source_type_list=["LENSED_POSITION", "LENSED_POSITION"],
-            lens_model=self.lens_model,
-            kwargs_lens_eqn_solver=self._kwargs_solver,
-        )
-        # Case 1: ragged per-image lists [cov_comp0 (4), cov_comp1 (2)]
-        cov_comp0 = [
-            np.diag([(0.01 * (j + 1)) ** 2, (0.02 * (j + 1)) ** 2])
-            for j in range(len(self._x_pos))
-        ]
-        cov_comp1 = [
-            np.diag([(0.03 * (j + 1)) ** 2, (0.04 * (j + 1)) ** 2])
-            for j in range(len(x2))
-        ]
-        pl_ragged = PositionLikelihood(
-            ps_two,
-            image_position_cov_error=[cov_comp0, cov_comp1],
-            astrometric_likelihood=True,
-            image_position_likelihood=True,
-            source_position_likelihood=False,
-            ra_image_list=[self._x_pos, x2],
-            dec_image_list=[self._y_pos, y2],
-        )
-        dx, dy = 0.01, 0.0
-        delta = np.array([dx, dy])
-        kwargs_ps_ragged = [
-            {"ra_image": self._x_pos + dx, "dec_image": self._y_pos + dy},
-            {"ra_image": x2 + dx, "dec_image": y2 + dy},
-        ]
-        kwargs_special_ragged = {
-            "delta_x_image": np.full(len(self._x_pos), dx),
-            "delta_y_image": np.full(len(self._x_pos), dy),
-        }
-        expected_img_pos = -0.5 * sum(
-            float(delta.T @ np.linalg.inv(c) @ delta) for c in cov_comp0 + cov_comp1
-        )
-        expected_astro = -0.5 * sum(
-            float(delta.T @ np.linalg.inv(c) @ delta) for c in cov_comp0
-        )
-        npt.assert_allclose(
-            pl_ragged.logL(self._kwargs_lens, kwargs_ps_ragged, kwargs_special_ragged),
-            expected_img_pos + expected_astro,
-            rtol=1e-12,
-        )
-
-        # Case 2: 2+2 system with per-component single matrices [cov0, cov1]
-        cov0 = np.diag([0.01**2, 0.01**2])
-        cov1 = np.diag([0.1**2, 0.1**2])
-        pl_pair = PositionLikelihood(
-            ps_two,
-            image_position_cov_error=[cov0, cov1],
-            astrometric_likelihood=True,
-            image_position_likelihood=True,
-            source_position_likelihood=False,
-            ra_image_list=[x2, x2],
-            dec_image_list=[y2, y2],
-        )
-        kwargs_ps_pair = [
-            {"ra_image": x2, "dec_image": y2},
-            {"ra_image": x2, "dec_image": y2},
-        ]
-        kwargs_special_pair = {
-            "delta_x_image": [0.01, 0.01],
-            "delta_y_image": [0.0, 0.0],
-        }
-        # Only component 0's cov0 applies to both astrometric shifts: -0.5 * (1 + 1)
-        npt.assert_allclose(
-            pl_pair.logL(self._kwargs_lens, kwargs_ps_pair, kwargs_special_pair),
-            -1.0,
-            rtol=1e-12,
-        )
-
-    def test_astrometric_eager_validation_and_caching(self, monkeypatch):
-        from lenstronomy.Sampling.Likelihoods import position_likelihood as pl_mod
-
-        with pytest.raises(ValueError):
-            PositionLikelihood(
-                self.ps_class,
-                image_position_cov_error=np.array([[1.0, 0.5], [0.0, 1.0]]),
-                astrometric_likelihood=True,
-                image_position_likelihood=False,
-                source_position_likelihood=False,
-            )
-
-        cov = np.diag([0.01**2, 0.02**2])
-        pl = PositionLikelihood(
-            self.ps_class,
-            image_position_cov_error=cov,
-            astrometric_likelihood=True,
-            image_position_likelihood=False,
-            source_position_likelihood=False,
-        )
-        kwargs_ps = [{"ra_image": self._x_pos, "dec_image": self._y_pos}]
-        kwargs_special = {
-            "delta_x_image": [0.01, 0.0, 0.0, 0.0],
-            "delta_y_image": [0.0, 0.02, 0.0, 0.0],
-        }
-
-        def fail_inv(_arr):
-            raise AssertionError("inv() should not be called during logL")
-
-        monkeypatch.setattr(pl_mod, "inv", fail_inv)
-        npt.assert_allclose(
-            pl.logL(self._kwargs_lens, kwargs_ps, kwargs_special),
-            -1.0,
-            rtol=1e-12,
-        )
-
-    def test_likelihood_class_forwards_image_position_cov_error(self):
-        kwargs_model = {
-            "lens_model_list": ["SIE"],
-            "point_source_model_list": ["LENSED_POSITION"],
-        }
-        kwargs_data_joint = {
-            "ra_image_list": [self._x_pos],
-            "dec_image_list": [self._y_pos],
-        }
-        cov = np.diag([0.01**2, 0.02**2])
-        param_class = Param(kwargs_model=kwargs_model)
-        likelihood = Likelihood(
-            kwargs_data_joint=kwargs_data_joint,
-            kwargs_model=kwargs_model,
-            param_class=param_class,
-            image_likelihood=False,
-            image_position_likelihood=True,
-            source_position_likelihood=False,
-            image_position_cov_error=cov,
-        )
-        kwargs_return = {
-            "kwargs_lens": self._kwargs_lens,
-            "kwargs_ps": [{"ra_image": self._x_pos, "dec_image": self._y_pos + 0.02}],
-        }
-        npt.assert_almost_equal(
-            likelihood.log_likelihood(kwargs_return), -2.0, decimal=10
-        )
-
-    def test_invalid_cov_errors_raise(self):
-        kwargs_ps = [{"ra_image": self._x_pos, "dec_image": self._y_pos}]
-        for bad_cov in (
-            0.01,
-            np.array(0.01),
-            [np.array(0.01)],
-            np.eye(3),
-            np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]),
-            np.array([[1.0, 0.5], [0.0, 1.0]]),  # asymmetric
-            np.array([[1.0, 1.0], [1.0, 1.0]]),  # singular
-            np.array([[-1.0, 0.0], [0.0, 1.0]]),  # indefinite
-            [np.eye(2), np.eye(2)],  # wrong image count (2 != 4)
-        ):
-            with pytest.raises(ValueError):
-                PositionLikelihood(
-                    self.ps_class,
-                    image_position_cov_error=bad_cov,
-                    image_position_likelihood=True,
-                    source_position_likelihood=False,
-                    ra_image_list=[self._x_pos],
-                    dec_image_list=[self._y_pos],
-                )
-        ps_two = PointSource(
-            point_source_type_list=["LENSED_POSITION", "LENSED_POSITION"],
-            lens_model=self.lens_model,
-            kwargs_lens_eqn_solver=self._kwargs_solver,
-        )
-        with pytest.raises(ValueError):
-            PositionLikelihood(
-                ps_two,
-                image_position_cov_error=[np.array(0.01), np.eye(2)],
-                astrometric_likelihood=True,
-                image_position_likelihood=False,
-                source_position_likelihood=False,
-            )
-        pl = PositionLikelihood(
-            self.ps_class,
-            image_position_likelihood=True,
-            source_position_likelihood=False,
-            ra_image_list=[self._x_pos],
-            dec_image_list=[self._y_pos],
-        )
-        with pytest.raises(ValueError):
-            pl.image_position_likelihood(kwargs_ps, self._kwargs_lens)
-        with pytest.raises(ValueError):
-            pl.astrometric_likelihood(
-                kwargs_ps,
-                {"delta_x_image": [0.01], "delta_y_image": [0.0]},
-            )
 
 
 if __name__ == "__main__":

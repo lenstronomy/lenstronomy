@@ -3,6 +3,7 @@ __author__ = "sibirrer"
 import pytest
 import numpy as np
 import numpy.testing as npt
+from scipy.stats import multivariate_normal
 import lenstronomy.Util.simulation_util as sim_util
 import lenstronomy.Util.class_creator as class_creator
 from lenstronomy.ImSim.image_model import ImageModel
@@ -434,6 +435,57 @@ class TestLikelihood(object):
         logL = likelihood.logL(args, verbose=True)
         num_data_evaluate = likelihood.num_data
         npt.assert_almost_equal(logL / num_data_evaluate, -1 / 2.0, decimal=1)
+
+    def test_image_position_cov_error(self):
+        """Two point source models with 4 and 2 images and one covariance matrix per
+        image."""
+        rng = np.random.default_rng(42)
+        root = rng.normal(size=(6, 2, 2)) / 100
+        cov = root @ root.transpose(0, 2, 1)
+        ra, dec = rng.normal(size=(2, 6))
+        offset = rng.normal(size=(6, 2)) / 100
+        kwargs_model = {
+            "lens_model_list": ["SIE"],
+            "point_source_model_list": ["LENSED_POSITION"] * 2,
+        }
+        likelihood = Likelihood(
+            kwargs_data_joint={
+                "ra_image_list": [ra[:4], ra[4:]],
+                "dec_image_list": [dec[:4], dec[4:]],
+            },
+            kwargs_model=kwargs_model,
+            param_class=Param(kwargs_model, num_point_source_list=[4, 2]),
+            image_likelihood=False,
+            check_bounds=False,
+            astrometric_likelihood=True,
+            image_position_likelihood=True,
+            source_position_likelihood=False,
+            image_position_cov_error=[cov[:4], cov[4:]],
+        )
+        ra_model, dec_model = ra + offset[:, 0], dec + offset[:, 1]
+        logL = likelihood.log_likelihood(
+            {
+                "kwargs_lens": [
+                    {"theta_E": 1, "e1": 0, "e2": 0, "center_x": 0, "center_y": 0}
+                ],
+                "kwargs_ps": [
+                    {"ra_image": ra_model[:4], "dec_image": dec_model[:4]},
+                    {"ra_image": ra_model[4:], "dec_image": dec_model[4:]},
+                ],
+                "kwargs_special": {
+                    "delta_x_image": offset[:4, 0],
+                    "delta_y_image": offset[:4, 1],
+                },
+            }
+        )
+
+        logL_image = [
+            multivariate_normal.logpdf(d, cov=c)
+            - multivariate_normal.logpdf([0, 0], cov=c)
+            for d, c in zip(offset, cov)
+        ]
+        # the astrometric likelihood uses the first point source model only
+        npt.assert_allclose(logL, np.sum(logL_image) + np.sum(logL_image[:4]))
 
     def test_multi_source_redshift_likelihood(self):
         """This function tests the likelihood with multiple point sources at different

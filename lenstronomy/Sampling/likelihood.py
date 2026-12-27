@@ -129,10 +129,9 @@ class Likelihood(object):
         :param bimodal_time_delay_measurement: if True, two sets of delays are required.
             Only allowed for one set of point sources
         :type bimodal_time_delay_measurement: bool
-        :param image_position_cov_error: optional 2x2 covariance matrix (in RA, DEC
-            coordinates) or sequence of 2x2 covariance matrices (per image or per
-            component). When provided, overrides ``image_position_uncertainty`` in
-            astrometric and image position likelihood evaluations.
+        :param image_position_cov_error: optional list with one entry per point source
+            model. Each entry is a list with one 2x2 covariance matrix in RA and DEC per
+            image. Used in place of image_position_uncertainty if set.
         """
         # TODO unpack also tracer model from kwargs_data
         (

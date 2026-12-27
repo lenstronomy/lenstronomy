@@ -322,7 +322,11 @@ class LensProfileAnalysis(object):
             dphi_rad_drad,
             dphi_rad_dtan,
         ) = ext.radial_tangential_differentials(
-            x, y, kwargs_lens, center_x=center_x, center_y=center_y
+            center_x + x,
+            center_y + y,
+            kwargs_lens,
+            center_x=center_x,
+            center_y=center_y,
         )
         xi = np.mean(dlambda_rad_drad / lambda_rad)
         return xi

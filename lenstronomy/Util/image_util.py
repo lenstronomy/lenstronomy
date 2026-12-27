@@ -243,7 +243,7 @@ def rebin_image(bin_size, image, wht_map, sigma_bkg, ra_coords, dec_coords, idex
     """
     num_pix = int(len(image) / bin_size)
     num_pix_precut = num_pix * bin_size
-    factor = int(len(image) / num_pix)
+    factor = int(bin_size)
     if not num_pix * bin_size == len(image):
         image_precut = image[0:num_pix_precut, 0:num_pix_precut]
     else:

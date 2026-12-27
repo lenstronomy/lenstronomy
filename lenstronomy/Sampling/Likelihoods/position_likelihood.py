@@ -24,6 +24,7 @@ class PositionLikelihood(object):
         force_no_add_image=False,
         restrict_image_number=False,
         max_num_images=None,
+        image_position_cov_error=None,
     ):
         """
 
@@ -51,6 +52,12 @@ class PositionLikelihood(object):
             compares with max_num_images
         :param max_num_images: integer, maximum number of appearing images. Default is the number of  images given in
             the Param() class
+        :param image_position_cov_error: optional 2x2 covariance matrix (in RA, DEC
+            coordinates) or sequence of 2x2 covariance matrices (one per image for a
+            single point-source component, or a per-component sequence of a 2x2 matrix
+            or per-image 2x2 matrices). When provided, overrides
+            ``image_position_uncertainty`` in ``astrometric_likelihood`` and
+            ``image_position_likelihood``.
         """
         self._pointSource = point_source_class
         # TODO replace with public function of ray_shooting
@@ -64,6 +71,7 @@ class PositionLikelihood(object):
                 source_position_likelihood = False
         self._astrometric_likelihood = astrometric_likelihood
         self._image_position_sigma = image_position_uncertainty
+        self._image_position_cov_error = image_position_cov_error
         self._source_position_sigma = source_position_sigma
         if (
             source_position_tolerance is not None
@@ -88,6 +96,20 @@ class PositionLikelihood(object):
         if dec_image_list is None:
             dec_image_list = []
         self._ra_image_list, self._dec_image_list = ra_image_list, dec_image_list
+        if self._image_position_cov_error is not None:
+            if len(self._ra_image_list) > 0:
+                num_components = len(self._ra_image_list)
+                ra_for_validation = self._ra_image_list
+            else:
+                num_components = max(len(point_source_type_list), 1)
+                ra_for_validation = None
+            self._image_position_cov_inv = _parse_cov_components(
+                self._image_position_cov_error,
+                num_components=num_components,
+                ra_image_list=ra_for_validation,
+            )
+        else:
+            self._image_position_cov_inv = None
 
     def logL(self, kwargs_lens, kwargs_ps, kwargs_special, verbose=False):
         """
@@ -107,9 +129,20 @@ class PositionLikelihood(object):
             self._lensModel.update_cosmology(cosmo)
 
         if self._astrometric_likelihood is True:
-            logL_astrometry = self.astrometric_likelihood(
-                kwargs_ps, kwargs_special, self._image_position_sigma
-            )
+            if (
+                self._image_position_cov_error is not None
+                and self._image_position_cov_inv is not None
+            ):
+                logL_astrometry = _astrometric_logL_from_cov_entry(
+                    kwargs_ps, kwargs_special, self._image_position_cov_inv[0]
+                )
+            else:
+                logL_astrometry = self.astrometric_likelihood(
+                    kwargs_ps,
+                    kwargs_special,
+                    self._image_position_sigma,
+                    cov_error=self._image_position_cov_error,
+                )
             logL += logL_astrometry
             if verbose is True:
                 print("Astrometric likelihood = %s" % logL_astrometry)
@@ -148,6 +181,7 @@ class PositionLikelihood(object):
                 kwargs_ps=kwargs_ps,
                 kwargs_lens=kwargs_lens,
                 sigma=self._image_position_sigma,
+                cov_error=self._image_position_cov_error,
             )
             logL += logL_image_pos
             if verbose is True:
@@ -175,7 +209,7 @@ class PositionLikelihood(object):
         return False
 
     @staticmethod
-    def astrometric_likelihood(kwargs_ps, kwargs_special, sigma):
+    def astrometric_likelihood(kwargs_ps, kwargs_special, sigma=None, cov_error=None):
         """Evaluates the astrometric uncertainty of the model plotted point sources
         (only available for 'LENSED_POSITION' point source model) and predicted image
         position by the lens model including an astrometric correction term.
@@ -184,6 +218,8 @@ class PositionLikelihood(object):
         :param kwargs_special: kwargs list, should include the astrometric corrections
             'delta_x', 'delta_y'
         :param sigma: 1-sigma Gaussian uncertainty in the astrometry
+        :param cov_error: optional 2x2 covariance matrix or sequence of 2x2 covariance
+            matrices (one per image) in RA, DEC coordinates. Overrides ``sigma``.
         :return: log likelihood of the astrometirc correction between predicted image
             positions and model placement of the point sources
         """
@@ -196,11 +232,18 @@ class PositionLikelihood(object):
             delta_x, delta_y = np.array(kwargs_special["delta_x_image"]), np.array(
                 kwargs_special["delta_y_image"]
             )
-            dist = (delta_x**2 + delta_y**2) / sigma**2 / 2
-            logL = -np.sum(dist)
-            if np.isnan(logL) is True:
-                return -(10**15)
-            return logL
+            if cov_error is None:
+                if sigma is None:
+                    raise ValueError("Either sigma or cov_error must be provided.")
+                dist = (delta_x**2 + delta_y**2) / sigma**2 / 2
+                logL = -np.sum(dist)
+                if np.isnan(logL) is True:
+                    return -(10**15)
+                return logL
+            cov_entry = _parse_cov_components(cov_error, num_components=1)[0]
+            return _astrometric_logL_from_cov_entry(
+                kwargs_ps, kwargs_special, cov_entry
+            )
         else:
             return 0
 
@@ -208,7 +251,8 @@ class PositionLikelihood(object):
         self,
         kwargs_ps,
         kwargs_lens,
-        sigma,
+        sigma=None,
+        cov_error=None,
     ):
         """Computes the likelihood of the model predicted image position relative to
         measured image positions with an astrometric error. This routine requires the
@@ -218,25 +262,61 @@ class PositionLikelihood(object):
         :param kwargs_ps: point source keyword argument list
         :param kwargs_lens: lens model keyword argument list
         :param sigma: 1-sigma uncertainty in the measured position of the images
+        :param cov_error: optional 2x2 covariance matrix or sequence of 2x2 covariance
+            matrices (per image or per component) in RA, DEC coordinates. Overrides
+            ``sigma``.
         :return: log likelihood of the model predicted image positions given the
             data/measured image positions.
         """
+        if cov_error is None and sigma is None:
+            raise ValueError("Either sigma or cov_error must be provided.")
         ra_image_list, dec_image_list = self._pointSource.image_position(
             kwargs_ps=kwargs_ps, kwargs_lens=kwargs_lens, original_position=True
         )
         logL = 0
+        num_components = len(ra_image_list)
+        use_cached_cov = (
+            cov_error is not None
+            and self._image_position_cov_inv is not None
+            and cov_error is self._image_position_cov_error
+            and len(self._image_position_cov_inv) == num_components
+        )
         for i in range(
-            len(ra_image_list)
+            num_components
         ):  # sum over the images of the different model components
             len_i = min(len(self._ra_image_list[i]), len(ra_image_list[i]))
-            logL += -np.sum(
-                (
-                    (ra_image_list[i][:len_i] - self._ra_image_list[i][:len_i]) ** 2
-                    + (dec_image_list[i][:len_i] - self._dec_image_list[i][:len_i]) ** 2
+            if cov_error is None:
+                logL += -np.sum(
+                    (
+                        (ra_image_list[i][:len_i] - self._ra_image_list[i][:len_i]) ** 2
+                        + (dec_image_list[i][:len_i] - self._dec_image_list[i][:len_i])
+                        ** 2
+                    )
+                    / sigma**2
+                    / 2
                 )
-                / sigma**2
-                / 2
-            )
+            else:
+                if use_cached_cov:
+                    cov_inv_list = _expand_cov_entry(
+                        self._image_position_cov_inv[i],
+                        num_images=len(self._ra_image_list[i]),
+                        component_idx=i,
+                    )
+                else:
+                    cov_inv_list = _resolve_cov_inverses(
+                        cov_error,
+                        num_images=len(self._ra_image_list[i]),
+                        component_idx=i,
+                        num_components=num_components,
+                    )
+                for j in range(len_i):
+                    delta = np.array(
+                        [
+                            ra_image_list[i][j] - self._ra_image_list[i][j],
+                            dec_image_list[i][j] - self._dec_image_list[i][j],
+                        ]
+                    )
+                    logL -= 0.5 * float(delta.T @ cov_inv_list[j] @ delta)
         return logL
 
     def source_position_likelihood(
@@ -335,3 +415,141 @@ def image2source_covariance(A, Sigma_theta):
     """
     ASigma = np.matmul(A, Sigma_theta)
     return np.matmul(ASigma, A.T)
+
+
+def _is_sequence_like(obj):
+    """Return True if obj is a list, tuple, or ndarray with at least 1 dimension."""
+    if isinstance(obj, np.ndarray):
+        return obj.ndim >= 1
+    return isinstance(obj, (list, tuple))
+
+
+def _is_matrix_array_like(obj):
+    """Return True if obj represents a single 2D array-like matrix."""
+    if isinstance(obj, np.ndarray):
+        return obj.ndim == 2
+    if not isinstance(obj, (list, tuple)):
+        return False
+    try:
+        return np.asarray(obj, dtype=float).ndim == 2
+    except (TypeError, ValueError):
+        return False
+
+
+def _invert_cov_matrix(cov):
+    """Validate a 2x2 symmetric positive-definite covariance matrix and return its
+    inverse."""
+    arr = np.asarray(cov, dtype=float)
+    if arr.shape != (2, 2):
+        raise ValueError(
+            "Each covariance matrix must have shape (2, 2), got %s." % (arr.shape,)
+        )
+    if not np.all(np.isfinite(arr)):
+        raise ValueError("Covariance matrix entries must be finite.")
+    if not np.allclose(arr, arr.T, rtol=1e-5, atol=1e-12 * np.max(np.abs(arr))):
+        raise ValueError("Covariance matrix must be symmetric.")
+    if np.min(np.linalg.eigvalsh(arr)) <= 0:
+        raise ValueError("Covariance matrix must be positive definite.")
+    return inv(arr)
+
+
+def _parse_cov_components(cov_error, num_components=1, ra_image_list=None):
+    """Validate and invert covariance inputs for all point-source components.
+
+    Returns a list of ``num_components`` tuples ``(mode, value)``, where ``mode`` is
+    either ``"single"`` with one 2x2 inverse matrix or ``"list"`` with one 2x2 inverse
+    matrix per image.
+    """
+    if _is_matrix_array_like(cov_error):
+        inv_mat = _invert_cov_matrix(cov_error)
+        return [("single", inv_mat)] * num_components
+    if not _is_sequence_like(cov_error):
+        raise ValueError(
+            "cov_error must be a (2, 2) covariance matrix or a sequence of them."
+        )
+    if num_components == 1:
+        if len(cov_error) == 1:
+            if _is_matrix_array_like(cov_error[0]):
+                return [("single", _invert_cov_matrix(cov_error[0]))]
+            if _is_sequence_like(cov_error[0]):
+                comp_entries = [cov_error[0]]
+            else:
+                raise ValueError(
+                    "Covariance entry for component 0 must be a (2, 2) matrix or "
+                    "sequence of them."
+                )
+        else:
+            comp_entries = [cov_error]
+    else:
+        if len(cov_error) != num_components:
+            raise ValueError(
+                "Expected %s covariance entries for %s point-source components, got %s."
+                % (num_components, num_components, len(cov_error))
+            )
+        comp_entries = list(cov_error)
+
+    parsed = []
+    for i, cov_comp in enumerate(comp_entries):
+        if _is_matrix_array_like(cov_comp):
+            parsed.append(("single", _invert_cov_matrix(cov_comp)))
+        elif _is_sequence_like(cov_comp):
+            if ra_image_list is not None and len(ra_image_list) > 0:
+                if len(cov_comp) != len(ra_image_list[i]):
+                    raise ValueError(
+                        "Expected %s covariance matrices for component %s, got %s."
+                        % (len(ra_image_list[i]), i, len(cov_comp))
+                    )
+            elif len(cov_comp) == 0:
+                raise ValueError(
+                    "Covariance matrix list for component %s cannot be empty." % i
+                )
+            parsed.append(("list", [_invert_cov_matrix(cov) for cov in cov_comp]))
+        else:
+            raise ValueError(
+                "Covariance entry for component %s must be a (2, 2) matrix or sequence "
+                "of them." % i
+            )
+    return parsed
+
+
+def _expand_cov_entry(cov_entry, num_images, component_idx=0):
+    """Expand a parsed component covariance entry to one inverse matrix per image."""
+    mode, value = cov_entry
+    if mode == "single":
+        return [value] * num_images
+    if len(value) != num_images:
+        raise ValueError(
+            "Expected %s covariance matrices for component %s, got %s."
+            % (num_images, component_idx, len(value))
+        )
+    return value
+
+
+def _resolve_cov_inverses(cov_error, num_images, component_idx=0, num_components=1):
+    """Resolve inverse 2x2 covariance matrices for the images of one point-source
+    component."""
+    parsed = _parse_cov_components(cov_error, num_components=num_components)
+    return _expand_cov_entry(
+        parsed[component_idx], num_images=num_images, component_idx=component_idx
+    )
+
+
+def _astrometric_logL_from_cov_entry(kwargs_ps, kwargs_special, cov_entry):
+    """Evaluate astrometric log likelihood using a cached component-0 covariance
+    entry."""
+    if not len(kwargs_ps) > 0:
+        return 0
+    if "ra_image" not in kwargs_ps[0]:
+        return 0
+    if "delta_x_image" not in kwargs_special:
+        return 0
+    delta_x = np.array(kwargs_special["delta_x_image"])
+    delta_y = np.array(kwargs_special["delta_y_image"])
+    cov_inv_list = _expand_cov_entry(cov_entry, len(delta_x), component_idx=0)
+    logL = 0.0
+    for j in range(len(delta_x)):
+        delta = np.array([delta_x[j], delta_y[j]])
+        logL -= 0.5 * float(delta.T @ cov_inv_list[j] @ delta)
+    if np.isnan(logL):
+        return -(10**15)
+    return logL

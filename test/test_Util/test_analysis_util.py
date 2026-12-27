@@ -51,6 +51,26 @@ class TestCorrelation(object):
         )
         assert r_half == -1
 
+    @pytest.mark.parametrize(
+        "light, expected",
+        [
+            ([4.0, 3.0, 0.0, 0.0], 0.0),
+            ([3.0, 3.0, 0.0, -2.0], 0.25),
+            ([0.0, 1.0, 2.0, 0.0], 0.252),
+            ([0.0, 0.0, 0.0, 1.0], 1.0),
+        ],
+    )
+    def test_half_light_radius_grid(self, light, expected):
+        # Sample radii in steps of 1 / 500, requiring strictly over half the flux.
+        x = np.array([1.0, 1.25, 1.251, 2.0])
+        y = np.full_like(x, -2.0)
+        image = np.array(light)
+        radius = analysis_util.half_light_radius(
+            image, x, y, center_x=1.0, center_y=-2.0
+        )
+        assert radius == expected
+        npt.assert_array_equal(image, light)
+
     def test_bic_model(self):
         bic = analysis_util.bic_model(0, np.e, 1)
         npt.assert_almost_equal(bic, 1, decimal=8)

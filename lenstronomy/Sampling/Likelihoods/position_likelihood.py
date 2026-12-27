@@ -194,8 +194,9 @@ class PositionLikelihood(object):
         :param kwargs_special: kwargs list, should include the astrometric corrections
             'delta_x', 'delta_y'
         :param sigma: 1-sigma Gaussian uncertainty in the astrometry
-        :param cov_error: covariance matrices with the format of image_position_cov_error in the class definition,
-            overrides sigma. Only the first model component is used.
+        :param cov_error: covariance matrices with the format of
+            image_position_cov_error in the class definition, overrides sigma. Only the
+            first model component is used.
         :return: log likelihood of the astrometirc correction between predicted image
             positions and model placement of the point sources
         """

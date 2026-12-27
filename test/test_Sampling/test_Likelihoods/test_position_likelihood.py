@@ -41,13 +41,13 @@ class TestPositionLikelihood(object):
             sourcePos_x=0.01,
             sourcePos_y=-0.01,
             kwargs_lens=self._kwargs_lens,
-            **self.kwargs_lens_eqn_solver
+            **self.kwargs_lens_eqn_solver,
         )
         x_pos_mp, y_pos_mp = solver_mp.image_position_from_source(
             sourcePos_x=0.01,
             sourcePos_y=-0.01,
             kwargs_lens=self._kwargs_lens_mp,
-            **self.kwargs_lens_eqn_solver
+            **self.kwargs_lens_eqn_solver,
         )
 
         point_source_class = PointSource(

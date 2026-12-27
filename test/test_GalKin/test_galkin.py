@@ -711,6 +711,56 @@ class TestGalkin(object):
 
         npt.assert_almost_equal(sigma_v, sigma_v_ifu[0], decimal=-1)
 
+    @pytest.mark.parametrize("analytic_kinematics", [True, False])
+    def test_changed_parameters(self, analytic_kinematics):
+        """An instance that has been used before gives the same result as a new one."""
+        x_grid, y_grid = np.meshgrid(np.arange(-1, 2) * 0.5, np.arange(-1, 2) * 0.5)
+        kwargs_galkin = {
+            "kwargs_model": {
+                "mass_profile_list": ["SPP"],
+                "light_profile_list": ["HERNQUIST"],
+                "anisotropy_model": "OM",
+            },
+            "kwargs_psf": {"psf_type": "GAUSSIAN", "fwhm": 0.7},
+            "kwargs_cosmo": {"d_d": 1000, "d_s": 1500, "d_ds": 800},
+            "kwargs_numerics": {"interpol_grid_num": 100, "min_integrate": 0.001},
+            "analytic_kinematics": analytic_kinematics,
+        }
+        ifu = {"aperture_type": "IFU_grid", "x_grid": x_grid, "y_grid": y_grid}
+        slit = {"aperture_type": "slit", "width": 1, "length": 1}
+        kwargs_anisotropy = {"r_ani": 1.0}
+        if analytic_kinematics:
+            kwargs_light = {"r_eff": 1.0}
+        else:
+            kwargs_light = [{"Rs": 0.551, "amp": 1.0}]
+
+        def dispersion(galkin, kwargs):
+            np.random.seed(42)
+            kwargs_mass = kwargs if analytic_kinematics else [kwargs]
+            return galkin.dispersion(
+                kwargs_mass, kwargs_light, kwargs_anisotropy, sampling_number=50
+            )
+
+        def dispersion_map(galkin, kwargs):
+            kwargs_mass = kwargs if analytic_kinematics else [kwargs]
+            return galkin.dispersion_map_grid_convolved(
+                kwargs_mass, kwargs_light, kwargs_anisotropy, supersampling_factor=1
+            )
+
+        for aperture, method in [(slit, dispersion), (ifu, dispersion_map)]:
+            galkin = Galkin(kwargs_aperture=aperture, **kwargs_galkin)
+            kwargs = {"theta_E": 1.0, "gamma": 2.0}
+            method(galkin, kwargs)
+            assert kwargs == {"theta_E": 1.0, "gamma": 2.0}
+            kwargs["theta_E"] = 1.5
+            kwargs["gamma"] = 2.1
+            galkin_new = Galkin(kwargs_aperture=aperture, **kwargs_galkin)
+            npt.assert_allclose(
+                method(galkin, kwargs),
+                method(galkin_new, {"theta_E": 1.5, "gamma": 2.1}),
+                rtol=1e-8,
+            )
+
     def test_binned_ifu_aperture(self):
 
         # aperture as Voronoi binned IFU

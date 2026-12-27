@@ -107,6 +107,25 @@ class TestAnalyticKinematics(object):
         )
         assert IR_sigma2 - IR_sigma2_2 < 10
 
+    def test_rho0_r0_gamma(self):
+        """The density normalisation can be given in place of theta_E."""
+        kwargs_cosmo = {"d_d": 1000, "d_s": 1500, "d_ds": 800}
+        kin = AnalyticKinematics(kwargs_cosmo)
+        kwargs = {
+            "r": 1,
+            "R": 0.1,
+            "kwargs_light": {"r_eff": 1},
+            "kwargs_anisotropy": {"r_ani": 1},
+        }
+        rho0_r0_gamma = kin._rho0_r0_gamma(theta_E=1.2, gamma=2.1)
+        sigma_s2 = kin.sigma_s2(
+            kwargs_mass={"rho0_r0_gamma": rho0_r0_gamma, "gamma": 2.1}, **kwargs
+        )
+        sigma_s2_theta_E = kin.sigma_s2(
+            kwargs_mass={"theta_E": 1.2, "gamma": 2.1}, **kwargs
+        )
+        npt.assert_allclose(sigma_s2, sigma_s2_theta_E, rtol=1e-10)
+
     def test_against_numeric_profile(self):
         z_d = 0.295
         z_s = 0.657

@@ -71,6 +71,21 @@ class TestCartShapelets(object):
         f_x3, f_y3 = self.polarShapelets.derivatives(x3, y3, **kwargs_lens1)
         assert f_x1 == f_x3[0]
 
+    def test_derivatives_numerical(self):
+        # the deflection must be the gradient of the potential
+        x = np.array([1.0, 0.3, -0.7])
+        y = np.array([0.5, -0.8, 1.2])
+        kwargs = {"coeffs": [0.3, -0.2, 0.5, 0.1, 0.4, -0.6], "beta": 1.3}
+        h = 1e-5
+        f = self.polarShapelets.function
+
+        f_x, f_y = self.polarShapelets.derivatives(x, y, **kwargs)
+        f_x_num = (f(x + h, y, **kwargs) - f(x - h, y, **kwargs)) / (2 * h)
+        f_y_num = (f(x, y + h, **kwargs) - f(x, y - h, **kwargs)) / (2 * h)
+
+        npt.assert_almost_equal(f_x, f_x_num, decimal=6)
+        npt.assert_almost_equal(f_y, f_y_num, decimal=6)
+
     def test_hessian(self):
         beta = 1.0
         coeffs = [1, 1, 0, 1.0, 0, 0, 0, 0]

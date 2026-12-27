@@ -301,6 +301,21 @@ class TestLensProfileAnalysis(object):
                     xi_true = (gamma - 2) / theta_E_prime
                     npt.assert_almost_equal(xi, xi_true, decimal=2)
 
+    def test_mst_invariant_differential_off_center(self):
+        # the radius is relative to the center of the lens
+        profile_analysis = LensProfileAnalysis(lens_model=LensModel(["SPP"]))
+        gamma, theta_E = 1.8, 1.0
+        kwargs_lens = [
+            {"theta_E": theta_E, "gamma": gamma, "center_x": 0.3, "center_y": -0.2}
+        ]
+        xi_true = (gamma - 2) / theta_E
+        xi = profile_analysis.mst_invariant_differential(kwargs_lens, radius=theta_E)
+        npt.assert_almost_equal(xi, xi_true, decimal=3)
+        xi = profile_analysis.mst_invariant_differential(
+            kwargs_lens, radius=theta_E, center_x=0.3, center_y=-0.2
+        )
+        npt.assert_almost_equal(xi, xi_true, decimal=3)
+
     def test_m_delta_crit(self):
         # test done with NFW profile where M200 is known
         lensModel = LensModel(**{"lens_model_list": ["NFW"]})

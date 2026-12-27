@@ -499,17 +499,6 @@ class ImageModel(object):
                 k=k,
             )
 
-    def _skip_uniform_lens_light_convolution(self):
-        """Return whether UNIFORM lens light components bypass PSF convolution."""
-        if (
-            hasattr(self.Data, "likelihood_method")
-            and self.Data.likelihood_method() == "interferometry_natwt"
-        ):
-            return False
-        return self.PSF.psf_type != "PIXEL" or bool(
-            self.PSF._kernel_point_source_normalisation
-        )
-
     def _lens_surface_brightness_analytical(
         self, kwargs_lens_light, unconvolved=False, apply_primary_beam=True, k=None
     ):
@@ -525,54 +514,43 @@ class ImageModel(object):
         :return: 2d array of surface brightness pixels
         """
         ra_grid, dec_grid = self.ImageNumerics.coordinates_evaluate
-        apply_pb = apply_primary_beam and self._pb is not None
-        profile_type_list = self.LensLightModel.profile_type_list
-
-        # Avoid zero-padded PSF boundary artifacts for constant UNIFORM lens light.
-        if (
-            not unconvolved
-            and not apply_pb
-            and "UNIFORM" in profile_type_list
-            and self._skip_uniform_lens_light_convolution()
-        ):
-            bool_list = util.convert_bool_list(len(profile_type_list), k=k)
-            k_conv = [
-                bool_list[i] and model != "UNIFORM"
-                for i, model in enumerate(profile_type_list)
-            ]
-            k_uniform = [
-                bool_list[i] and model == "UNIFORM"
-                for i, model in enumerate(profile_type_list)
-            ]
-            lens_light_final = np.zeros(self.Data.num_pixel_axes)
-            if any(k_conv):
-                lens_light_conv = self.LensLightModel.surface_brightness(
-                    ra_grid, dec_grid, kwargs_lens_light, k=k_conv
-                )
-                lens_light_final += self.ImageNumerics.re_size_convolve(
-                    lens_light_conv, unconvolved=False
-                )
-            if any(k_uniform):
-                lens_light_uniform = self.LensLightModel.surface_brightness(
-                    ra_grid, dec_grid, kwargs_lens_light, k=k_uniform
-                )
-                lens_light_final += self.ImageNumerics.re_size_convolve(
-                    lens_light_uniform, unconvolved=True
-                )
-            return lens_light_final * self._flux_scaling
-
         lens_light = self.LensLightModel.surface_brightness(
             ra_grid, dec_grid, kwargs_lens_light, k=k
         )
+        uniform = self.LensLightModel.surface_brightness(
+            ra_grid, dec_grid, kwargs_lens_light, k=self._uniform_lens_light(k=k)
+        )
 
         # multiply with primary beam before convolution, if applicable.
-        if apply_pb:
+        if apply_primary_beam and self._pb is not None:
             lens_light *= self._pb_1d
 
         lens_light_final = self.ImageNumerics.re_size_convolve(
-            lens_light, unconvolved=unconvolved
+            lens_light - uniform, unconvolved=unconvolved
+        )
+        lens_light_final += self.ImageNumerics.re_size_convolve(
+            uniform, unconvolved=True
         )
         return lens_light_final * self._flux_scaling
+
+    def _uniform_lens_light(self, k=None):
+        """Selects the UNIFORM lens light profiles, which are not convolved.
+
+        A normalized PSF does not change them, but the zero padding of the convolution
+        darkens the edges of the image. With a primary beam or a PSF that is not
+        normalized, they are convolved like all other profiles.
+
+        :param k: integer or list of integers for selecting subsets of light profiles
+        :return: list of bools, one per lens light profile
+        """
+        constant = (
+            self._pb is None and self.PSF._kernel_point_source_normalisation is True
+        )
+        selected = self.LensLightModel._bool_list(k=k)
+        return [
+            constant and selected[i] and profile == "UNIFORM"
+            for i, profile in enumerate(self.LensLightModel.profile_type_list)
+        ]
 
     def _lens_surface_brightness_pixelbased(self, kwargs_lens_light, k=None):
         """

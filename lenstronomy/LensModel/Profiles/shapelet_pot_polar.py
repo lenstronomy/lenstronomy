@@ -198,10 +198,10 @@ class PolarShapelets(LensProfileBase):
                 output_y[nl + 1][nr] += a_lr * np.sqrt(nl + 1) / 2 * 1j
                 if nl > 0:
                     output_x[nl - 1][nr] += a_lr * np.sqrt(nl) / 2
-                    output_y[nl - 1][nr] -= a_lr * np.sqrt(nl) / 2 * 1j
+                    output_y[nl - 1][nr] += a_lr * np.sqrt(nl) / 2 * 1j
                 if nr > 0:
                     output_x[nl][nr - 1] += a_lr * np.sqrt(nr) / 2
-                    output_y[nl][nr - 1] += a_lr * np.sqrt(nr) / 2 * 1j
+                    output_y[nl][nr - 1] -= a_lr * np.sqrt(nr) / 2 * 1j
         return output_x / beta, output_y / beta  # attention complex numbers!!!!
 
     def _gammaShapelets(self, shapelets, beta):

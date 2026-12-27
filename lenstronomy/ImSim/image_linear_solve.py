@@ -376,9 +376,27 @@ class ImageLinearFit(ImageModel):
             kwargs_extinction=kwargs_extinction,
             kwargs_special=kwargs_special,
         )
-        lens_light_response, n_lens_light = self.LensLightModel.functions_split(
-            x_grid, y_grid, kwargs_lens_light
-        )
+        profile_type_list = self.LensLightModel.profile_type_list
+        if (
+            not unconvolved
+            and "UNIFORM" in profile_type_list
+            and self._skip_uniform_lens_light_convolution()
+        ):
+            lens_light_response = []
+            lens_light_unconvolved = []
+            n_lens_light = 0
+            for i, model in enumerate(profile_type_list):
+                response_i, n_i = self.LensLightModel.functions_split(
+                    x_grid, y_grid, kwargs_lens_light, k=i
+                )
+                lens_light_response += response_i
+                lens_light_unconvolved += [model == "UNIFORM"] * n_i
+                n_lens_light += n_i
+        else:
+            lens_light_response, n_lens_light = self.LensLightModel.functions_split(
+                x_grid, y_grid, kwargs_lens_light
+            )
+            lens_light_unconvolved = [unconvolved] * n_lens_light
 
         ra_pos, dec_pos, amp, n_points = self.point_source_linear_response_set(
             kwargs_ps, kwargs_lens, kwargs_special, with_amp=False
@@ -398,7 +416,9 @@ class ImageLinearFit(ImageModel):
         # response of deflector light profile (or any other un-lensed extended components)
         for i in range(0, n_lens_light):
             image = lens_light_response[i]
-            image = self.ImageNumerics.re_size_convolve(image, unconvolved=unconvolved)
+            image = self.ImageNumerics.re_size_convolve(
+                image, unconvolved=lens_light_unconvolved[i]
+            )
             A[n, :] = np.nan_to_num(self.image2array_masked(image), copy=False)
             n += 1
         # response of point sources

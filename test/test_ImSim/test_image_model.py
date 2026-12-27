@@ -455,6 +455,192 @@ class TestImageModel(object):
         assert y_pos[0] == 0
         assert y_shift[0] == kwargs_special["delta_y_image"][0]
 
+    def test_uniform_lens_light_not_convolved(self):
+        num_pix = 20
+        delta_pix = 0.1
+        amp_uniform = 10.0
+        expected_uniform = np.full((num_pix, num_pix), amp_uniform * delta_pix**2)
+
+        kwargs_data = sim_util.data_configure_simple(
+            num_pix, delta_pix, exposure_time=100, background_rms=0.05
+        )
+        data_class = ImageData(**kwargs_data)
+        psf_gauss = PSF(
+            psf_type="GAUSSIAN", fwhm=0.5, truncation=5, pixel_size=delta_pix
+        )
+        kernel = psf_gauss.kernel_point_source
+        psf_class = PSF(psf_type="PIXEL", kernel_point_source=kernel)
+
+        kwargs_sersic = {
+            "amp": 2.0,
+            "R_sersic": 0.2,
+            "n_sersic": 2,
+            "center_x": 0.0,
+            "center_y": 0.0,
+        }
+        kwargs_uniform = {"amp": amp_uniform}
+
+        # UNIFORM alone must remain constant across the whole image, including corners.
+        im_uniform = ImageModel(
+            data_class,
+            psf_class,
+            lens_light_model_class=LightModel(["UNIFORM"]),
+            kwargs_numerics={
+                "supersampling_factor": 2,
+                "supersampling_convolution": True,
+            },
+        )
+        lens_uniform = im_uniform.lens_surface_brightness(
+            [kwargs_uniform], unconvolved=False
+        )
+        npt.assert_allclose(lens_uniform, expected_uniform, rtol=1e-12, atol=1e-12)
+        img_uniform = im_uniform.image(
+            kwargs_lens_light=[kwargs_uniform],
+            unconvolved=False,
+            source_add=False,
+            lens_light_add=True,
+            point_source_add=False,
+        )
+        npt.assert_allclose(img_uniform, expected_uniform, rtol=1e-12, atol=1e-12)
+
+        # Mixed model: SERSIC stays convolved while UNIFORM bypasses convolution.
+        im_sersic = ImageModel(
+            data_class,
+            psf_class,
+            lens_light_model_class=LightModel(["SERSIC"]),
+        )
+        im_mixed = ImageModel(
+            data_class,
+            psf_class,
+            lens_light_model_class=LightModel(["SERSIC", "UNIFORM"]),
+        )
+        sersic_conv = im_sersic.lens_surface_brightness(
+            [kwargs_sersic], unconvolved=False
+        )
+        mixed = im_mixed.lens_surface_brightness(
+            [kwargs_sersic, kwargs_uniform], unconvolved=False
+        )
+        npt.assert_allclose(
+            mixed, sersic_conv + expected_uniform, rtol=1e-12, atol=1e-12
+        )
+        npt.assert_allclose(
+            im_mixed.lens_surface_brightness(
+                [kwargs_sersic, kwargs_uniform], unconvolved=False, k=0
+            ),
+            sersic_conv,
+            rtol=1e-12,
+            atol=1e-12,
+        )
+        npt.assert_allclose(
+            im_mixed.lens_surface_brightness(
+                [kwargs_sersic, kwargs_uniform], unconvolved=False, k=1
+            ),
+            expected_uniform,
+            rtol=1e-12,
+            atol=1e-12,
+        )
+        npt.assert_allclose(
+            im_mixed.lens_surface_brightness(
+                [kwargs_sersic, kwargs_uniform], unconvolved=False, k=[0, 1]
+            ),
+            sersic_conv + expected_uniform,
+            rtol=1e-12,
+            atol=1e-12,
+        )
+        npt.assert_allclose(
+            im_mixed.lens_surface_brightness(
+                [kwargs_sersic, kwargs_uniform], unconvolved=False, k=[False, True]
+            ),
+            expected_uniform,
+            rtol=1e-12,
+            atol=1e-12,
+        )
+        npt.assert_allclose(
+            im_mixed.lens_surface_brightness(
+                [kwargs_sersic, kwargs_uniform], unconvolved=False, k=[]
+            ),
+            np.zeros((num_pix, num_pix)),
+            rtol=1e-12,
+            atol=1e-12,
+        )
+
+        # With flux_evaluate_indexes, evaluated edge pixels remain exact.
+        mask = np.ones((num_pix, num_pix), dtype=bool)
+        mask[:2, :] = False
+        mask[-2:, :] = False
+        mask[:, :2] = False
+        mask[:, -2:] = False
+        mask[2, 2] = False
+        im_masked = ImageModel(
+            data_class,
+            psf_class,
+            lens_light_model_class=LightModel(["UNIFORM"]),
+            kwargs_numerics={"flux_evaluate_indexes": mask},
+        )
+        masked_uniform = im_masked.lens_surface_brightness(
+            [kwargs_uniform], unconvolved=False
+        )
+        npt.assert_allclose(
+            masked_uniform[mask], expected_uniform[mask], rtol=1e-12, atol=1e-12
+        )
+        npt.assert_allclose(masked_uniform[~mask], 0.0, rtol=1e-12, atol=1e-12)
+
+        # With an antenna primary beam applied, pb * UNIFORM is spatially varying
+        # and stays convolved; with apply_primary_beam=False, it stays unconvolved.
+        yy, xx = np.indices((num_pix, num_pix))
+        pb = np.exp(-0.02 * ((xx - 10) ** 2 + (yy - 10) ** 2))
+        kwargs_data_pb = dict(kwargs_data)
+        kwargs_data_pb["antenna_primary_beam"] = pb
+        im_pb = ImageModel(
+            ImageData(**kwargs_data_pb),
+            psf_class,
+            lens_light_model_class=LightModel(["UNIFORM"]),
+        )
+        pb_conv = im_pb.lens_surface_brightness(
+            [kwargs_uniform], unconvolved=False, apply_primary_beam=True
+        )
+        expected_pb_conv = im_pb.ImageNumerics.re_size_convolve(
+            np.full(num_pix * num_pix, amp_uniform) * util.image2array(pb),
+            unconvolved=False,
+        )
+        npt.assert_allclose(pb_conv, expected_pb_conv, rtol=1e-12, atol=1e-12)
+        pb_disabled = im_pb.lens_surface_brightness(
+            [kwargs_uniform], unconvolved=False, apply_primary_beam=False
+        )
+        npt.assert_allclose(pb_disabled, expected_uniform, rtol=1e-12, atol=1e-12)
+
+    def test_uniform_lens_light_unnormalized_psf(self):
+        num_pix = 20
+        delta_pix = 0.1
+        amp_uniform = 10.0
+
+        kwargs_data = sim_util.data_configure_simple(
+            num_pix, delta_pix, exposure_time=100, background_rms=0.05
+        )
+        data_class = ImageData(**kwargs_data)
+        psf_gauss = PSF(
+            psf_type="GAUSSIAN", fwhm=0.5, truncation=5, pixel_size=delta_pix
+        )
+        kernel_scaled = psf_gauss.kernel_point_source * 0.1
+        psf_unnorm = PSF(
+            psf_type="PIXEL",
+            kernel_point_source=kernel_scaled,
+            kernel_point_source_normalisation=False,
+        )
+        im_unnorm = ImageModel(
+            data_class,
+            psf_unnorm,
+            lens_light_model_class=LightModel(["UNIFORM"]),
+        )
+        result = im_unnorm.lens_surface_brightness(
+            [{"amp": amp_uniform}], unconvolved=False
+        )
+        expected = im_unnorm.ImageNumerics.re_size_convolve(
+            np.full(num_pix * num_pix, amp_uniform), unconvolved=False
+        )
+        npt.assert_allclose(result, expected, rtol=1e-12, atol=1e-12)
+        npt.assert_allclose(result[10, 10], 0.01, rtol=1e-4)
+
 
 if __name__ == "__main__":
     pytest.main()

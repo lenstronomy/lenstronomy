@@ -3,6 +3,7 @@ __author__ = "sibirrer"
 import numpy as np
 
 from lenstronomy.ImSim.image_linear_solve import ImageLinearFit
+from lenstronomy.ImSim.image_model import ImageModel
 import lenstronomy.Util.param_util as param_util
 from lenstronomy.LensModel.lens_model import LensModel
 from lenstronomy.LightModel.light_model import LightModel
@@ -188,3 +189,189 @@ class TestImageLinearFit(object):
             self.kwargs_ps, self.kwargs_lens
         )
         npt.assert_almost_equal(ra[0][0], ra_pos[0][0] - 0.1, decimal=5)
+
+    def test_uniform_lens_light_linear_solve(self):
+        num_pix = 20
+        delta_pix = 0.1
+        amp_sersic = 2.0
+        amp_uniform = 10.0
+
+        kwargs_data = sim_util.data_configure_simple(
+            num_pix, delta_pix, exposure_time=100, background_rms=0.05
+        )
+        data_class = ImageData(**kwargs_data)
+        psf_gauss = PSF(
+            psf_type="GAUSSIAN", fwhm=0.5, truncation=5, pixel_size=delta_pix
+        )
+        psf_class = PSF(
+            psf_type="PIXEL", kernel_point_source=psf_gauss.kernel_point_source
+        )
+        kwargs_sersic = {
+            "amp": amp_sersic,
+            "R_sersic": 0.2,
+            "n_sersic": 2,
+            "center_x": 0.0,
+            "center_y": 0.0,
+        }
+        kwargs_uniform = {"amp": amp_uniform}
+
+        fit_sersic = ImageLinearFit(
+            data_class,
+            psf_class,
+            lens_light_model_class=LightModel(["SERSIC"]),
+        )
+        fit_mixed = ImageLinearFit(
+            data_class,
+            psf_class,
+            lens_light_model_class=LightModel(["SERSIC", "UNIFORM"]),
+        )
+
+        A_sersic = fit_sersic.linear_response_matrix(None, None, [kwargs_sersic], None)
+        A_mixed = fit_mixed.linear_response_matrix(
+            None, None, [kwargs_sersic, kwargs_uniform], None
+        )
+        npt.assert_allclose(A_mixed[0], A_sersic[0], rtol=1e-12, atol=1e-12)
+        npt.assert_allclose(
+            A_mixed[1], np.full(num_pix * num_pix, delta_pix**2), rtol=1e-12, atol=1e-12
+        )
+
+        sim_image = fit_mixed.image(
+            kwargs_lens_light=[kwargs_sersic, kwargs_uniform],
+            source_add=False,
+            lens_light_add=True,
+            point_source_add=False,
+        )
+        data_class.update_data(sim_image)
+        model, _, _, param = fit_mixed.image_linear_solve(
+            kwargs_lens_light=[kwargs_sersic, kwargs_uniform]
+        )
+        npt.assert_allclose(param, [amp_sersic, amp_uniform], rtol=1e-10, atol=1e-10)
+        npt.assert_allclose(model, sim_image, rtol=1e-10, atol=1e-10)
+
+        # Multi-component profile before UNIFORM must preserve component-to-row mapping.
+        kwargs_mg = {
+            "amp": [1.0, 2.0],
+            "sigma": [0.1, 0.3],
+            "center_x": 0.0,
+            "center_y": 0.0,
+        }
+        fit_mg_uniform = ImageLinearFit(
+            data_class,
+            psf_class,
+            lens_light_model_class=LightModel(["MULTI_GAUSSIAN", "UNIFORM"]),
+        )
+        A_mg_uniform = fit_mg_uniform.linear_response_matrix(
+            None, None, [kwargs_mg, kwargs_uniform], None
+        )
+        assert A_mg_uniform.shape == (3, num_pix * num_pix)
+        npt.assert_allclose(
+            A_mg_uniform[2],
+            np.full(num_pix * num_pix, delta_pix**2),
+            rtol=1e-12,
+            atol=1e-12,
+        )
+
+    def test_uniform_lens_light_interferometry_natwt_and_unnormalized_psf(self):
+        num_pix = 20
+        delta_pix = 0.1
+        amp_sersic = 2.0
+        amp_uniform = 10.0
+        kwargs_sersic = {
+            "amp": amp_sersic,
+            "R_sersic": 0.2,
+            "n_sersic": 2,
+            "center_x": 0.0,
+            "center_y": 0.0,
+        }
+        kwargs_uniform = {"amp": amp_uniform}
+        kwargs_lens_light = [kwargs_sersic, kwargs_uniform]
+
+        psf_gauss = PSF(
+            psf_type="GAUSSIAN", fwhm=0.5, truncation=5, pixel_size=delta_pix
+        )
+        kernel_norm = psf_gauss.kernel_point_source
+        psf_norm = PSF(psf_type="PIXEL", kernel_point_source=kernel_norm)
+
+        yy, xx = np.indices((41, 41))
+        rr = np.sqrt((xx - 20) ** 2 + (yy - 20) ** 2)
+        dirty_beam = np.sinc(rr * 0.5 / np.pi)
+        psf_dirty = PSF(
+            psf_type="PIXEL",
+            kernel_point_source=dirty_beam,
+            kernel_point_source_normalisation=False,
+        )
+
+        # interferometry_natwt without primary beam keeps UNIFORM convolved so
+        # ImageModel.image matches the natwt linear solver.
+        for psf_class in (psf_dirty, psf_norm):
+            kwargs_data = sim_util.data_configure_simple(
+                num_pix, delta_pix, exposure_time=np.inf, background_rms=0.05
+            )
+            kwargs_data["likelihood_method"] = "interferometry_natwt"
+            data_class = ImageData(**kwargs_data)
+            lens_light_model = LightModel(["SERSIC", "UNIFORM"])
+            im_model = ImageModel(
+                data_class, psf_class, lens_light_model_class=lens_light_model
+            )
+            sim_image = im_model.image(
+                kwargs_lens_light=kwargs_lens_light,
+                source_add=False,
+                lens_light_add=True,
+                point_source_add=False,
+            )
+            data_class.update_data(sim_image)
+            fit = ImageLinearFit(
+                data_class, psf_class, lens_light_model_class=lens_light_model
+            )
+            model, _, _, param = fit.image_linear_solve(
+                kwargs_lens_light=kwargs_lens_light
+            )
+            npt.assert_allclose(
+                param, [amp_sersic, amp_uniform], rtol=1e-10, atol=1e-10
+            )
+            npt.assert_allclose(model[1], sim_image, rtol=1e-10, atol=1e-10)
+            A = fit.linear_response_matrix(None, None, kwargs_lens_light, None)
+            expected_uniform_row = fit.ImageNumerics.re_size_convolve(
+                np.ones(num_pix * num_pix), unconvolved=False
+            ).ravel()
+            npt.assert_allclose(A[1], expected_uniform_row, rtol=1e-12, atol=1e-12)
+
+        # Unnormalized PIXEL PSF in diagonal mode preserves convolution and kernel norm.
+        kwargs_data_diag = sim_util.data_configure_simple(
+            num_pix, delta_pix, exposure_time=100, background_rms=0.05
+        )
+        data_diag = ImageData(**kwargs_data_diag)
+        psf_scaled = PSF(
+            psf_type="PIXEL",
+            kernel_point_source=kernel_norm * 0.1,
+            kernel_point_source_normalisation=False,
+        )
+        fit_unnorm = ImageLinearFit(
+            data_diag,
+            psf_scaled,
+            lens_light_model_class=LightModel(["SERSIC", "UNIFORM"]),
+        )
+        A_unnorm = fit_unnorm.linear_response_matrix(
+            None, None, kwargs_lens_light, None
+        )
+        expected_row = fit_unnorm.ImageNumerics.re_size_convolve(
+            np.ones(num_pix * num_pix), unconvolved=False
+        ).ravel()
+        npt.assert_allclose(A_unnorm[1], expected_row, rtol=1e-12, atol=1e-12)
+        npt.assert_allclose(
+            A_unnorm[1].reshape(num_pix, num_pix)[10, 10], 0.001, rtol=1e-4
+        )
+        sim_unnorm = fit_unnorm.image(
+            kwargs_lens_light=kwargs_lens_light,
+            source_add=False,
+            lens_light_add=True,
+            point_source_add=False,
+        )
+        data_diag.update_data(sim_unnorm)
+        model_unnorm, _, _, param_unnorm = fit_unnorm.image_linear_solve(
+            kwargs_lens_light=kwargs_lens_light
+        )
+        npt.assert_allclose(
+            param_unnorm, [amp_sersic, amp_uniform], rtol=1e-10, atol=1e-10
+        )
+        npt.assert_allclose(model_unnorm, sim_unnorm, rtol=1e-10, atol=1e-10)

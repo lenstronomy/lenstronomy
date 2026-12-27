@@ -453,6 +453,32 @@ def test_rebin_image():
     assert sigma_bkg_resized == 0.2
     npt.assert_almost_equal(ra_coords_resized[0, 0], -0.225, decimal=8)
 
+    # cropped remainder (2 or 3 pixels) is at least the binned size (2 pixels)
+    for num_pix in [10, 11]:
+        bin_size = 4
+        image = np.ones((num_pix, num_pix))
+        wht_map = np.ones((num_pix, num_pix)) * 10
+        idex_mask = np.ones((num_pix, num_pix))
+        ra_coords, dec_coords = util.make_grid(num_pix, delta_pix=0.05)
+        ra_coords = util.array2image(ra_coords)
+        dec_coords = util.array2image(dec_coords)
+        (
+            image_resized,
+            wht_map_resized,
+            sigma_bkg_resized,
+            ra_coords_resized,
+            dec_coords_resized,
+            idex_mask_resized,
+        ) = image_util.rebin_image(
+            bin_size, image, wht_map, 0.1, ra_coords, dec_coords, idex_mask
+        )
+        npt.assert_almost_equal(image_resized, np.ones((2, 2)) * 16, decimal=8)
+        npt.assert_almost_equal(wht_map_resized, np.ones((2, 2)) * 10, decimal=8)
+        npt.assert_almost_equal(sigma_bkg_resized, 0.4, decimal=8)
+        npt.assert_almost_equal(
+            ra_coords_resized[0, 0], np.mean(ra_coords[0:4, 0:4]), decimal=8
+        )
+
 
 def test_radial_profile():
     from lenstronomy.LightModel.Profiles.gaussian import Gaussian

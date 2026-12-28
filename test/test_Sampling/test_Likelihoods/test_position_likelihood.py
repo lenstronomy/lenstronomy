@@ -1,4 +1,5 @@
 import pytest
+import numpy as np
 import numpy.testing as npt
 import copy
 from lenstronomy.Sampling.Likelihoods.position_likelihood import PositionLikelihood
@@ -149,6 +150,15 @@ class TestPositionLikelihood(object):
         )
         npt.assert_almost_equal(logL, -2, decimal=8)
 
+        # an uncertainty of 0.01 in RA and 0.02 in DEC
+        logL = self.likelihood.image_position_likelihood(
+            kwargs_ps,
+            self._kwargs_lens,
+            sigma=None,
+            cov_error=[[np.diag([0.01**2, 0.02**2])] * 4],
+        )
+        npt.assert_almost_equal(logL, -2, decimal=8)
+
     def test_astrometric_likelihood(self):
         kwargs_ps = [{"ra_image": self._x_pos, "dec_image": self._y_pos}]
         kwargs_special = {
@@ -168,6 +178,15 @@ class TestPositionLikelihood(object):
             kwargs_ps, kwargs_special, sigma=0.01
         )
         npt.assert_almost_equal(logL, -1, decimal=8)
+
+        # an uncertainty of 0.01 in RA and 0.02 in DEC
+        logL = self.likelihood.astrometric_likelihood(
+            kwargs_ps,
+            kwargs_special,
+            sigma=None,
+            cov_error=[[np.diag([0.01**2, 0.02**2])] * 4],
+        )
+        npt.assert_almost_equal(logL, -0.625, decimal=8)
 
         logL = self.likelihood.astrometric_likelihood([], kwargs_special, sigma=0.01)
         npt.assert_almost_equal(logL, 0, decimal=8)

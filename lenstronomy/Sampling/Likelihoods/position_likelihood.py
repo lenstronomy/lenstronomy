@@ -24,6 +24,7 @@ class PositionLikelihood(object):
         force_no_add_image=False,
         restrict_image_number=False,
         max_num_images=None,
+        image_position_cov_error=None,
     ):
         """
 
@@ -51,6 +52,10 @@ class PositionLikelihood(object):
             compares with max_num_images
         :param max_num_images: integer, maximum number of appearing images. Default is the number of  images given in
             the Param() class
+        :param image_position_cov_error: optional covariance matrices of the image positions in RA and DEC, used in
+            place of image_position_uncertainty by the astrometric and the image position likelihood.
+            List with one entry per model component, as ra_image_list. Each entry is a list with one 2x2 matrix per
+            image.
         """
         self._pointSource = point_source_class
         # TODO replace with public function of ray_shooting
@@ -64,6 +69,7 @@ class PositionLikelihood(object):
                 source_position_likelihood = False
         self._astrometric_likelihood = astrometric_likelihood
         self._image_position_sigma = image_position_uncertainty
+        self._image_position_cov_error = image_position_cov_error
         self._source_position_sigma = source_position_sigma
         if (
             source_position_tolerance is not None
@@ -108,7 +114,10 @@ class PositionLikelihood(object):
 
         if self._astrometric_likelihood is True:
             logL_astrometry = self.astrometric_likelihood(
-                kwargs_ps, kwargs_special, self._image_position_sigma
+                kwargs_ps,
+                kwargs_special,
+                sigma=self._image_position_sigma,
+                cov_error=self._image_position_cov_error,
             )
             logL += logL_astrometry
             if verbose is True:
@@ -148,6 +157,7 @@ class PositionLikelihood(object):
                 kwargs_ps=kwargs_ps,
                 kwargs_lens=kwargs_lens,
                 sigma=self._image_position_sigma,
+                cov_error=self._image_position_cov_error,
             )
             logL += logL_image_pos
             if verbose is True:
@@ -175,7 +185,7 @@ class PositionLikelihood(object):
         return False
 
     @staticmethod
-    def astrometric_likelihood(kwargs_ps, kwargs_special, sigma):
+    def astrometric_likelihood(kwargs_ps, kwargs_special, sigma, cov_error=None):
         """Evaluates the astrometric uncertainty of the model plotted point sources
         (only available for 'LENSED_POSITION' point source model) and predicted image
         position by the lens model including an astrometric correction term.
@@ -184,6 +194,9 @@ class PositionLikelihood(object):
         :param kwargs_special: kwargs list, should include the astrometric corrections
             'delta_x', 'delta_y'
         :param sigma: 1-sigma Gaussian uncertainty in the astrometry
+        :param cov_error: covariance matrices with the format of
+            image_position_cov_error in the class definition, overrides sigma. Only the
+            first model component is used.
         :return: log likelihood of the astrometirc correction between predicted image
             positions and model placement of the point sources
         """
@@ -196,8 +209,7 @@ class PositionLikelihood(object):
             delta_x, delta_y = np.array(kwargs_special["delta_x_image"]), np.array(
                 kwargs_special["delta_y_image"]
             )
-            dist = (delta_x**2 + delta_y**2) / sigma**2 / 2
-            logL = -np.sum(dist)
+            logL = position_offset_logL(delta_x, delta_y, sigma, cov_error, component=0)
             if np.isnan(logL) is True:
                 return -(10**15)
             return logL
@@ -209,6 +221,7 @@ class PositionLikelihood(object):
         kwargs_ps,
         kwargs_lens,
         sigma,
+        cov_error=None,
     ):
         """Computes the likelihood of the model predicted image position relative to
         measured image positions with an astrometric error. This routine requires the
@@ -218,6 +231,8 @@ class PositionLikelihood(object):
         :param kwargs_ps: point source keyword argument list
         :param kwargs_lens: lens model keyword argument list
         :param sigma: 1-sigma uncertainty in the measured position of the images
+        :param cov_error: covariance matrices with the format of image_position_cov_error in the class definition,
+            overrides sigma
         :return: log likelihood of the model predicted image positions given the
             data/measured image positions.
         """
@@ -229,13 +244,10 @@ class PositionLikelihood(object):
             len(ra_image_list)
         ):  # sum over the images of the different model components
             len_i = min(len(self._ra_image_list[i]), len(ra_image_list[i]))
-            logL += -np.sum(
-                (
-                    (ra_image_list[i][:len_i] - self._ra_image_list[i][:len_i]) ** 2
-                    + (dec_image_list[i][:len_i] - self._dec_image_list[i][:len_i]) ** 2
-                )
-                / sigma**2
-                / 2
+            delta_x = ra_image_list[i][:len_i] - self._ra_image_list[i][:len_i]
+            delta_y = dec_image_list[i][:len_i] - self._dec_image_list[i][:len_i]
+            logL += position_offset_logL(
+                delta_x, delta_y, sigma, cov_error, component=i
             )
         return logL
 
@@ -335,3 +347,21 @@ def image2source_covariance(A, Sigma_theta):
     """
     ASigma = np.matmul(A, Sigma_theta)
     return np.matmul(ASigma, A.T)
+
+
+def position_offset_logL(delta_x, delta_y, sigma, cov_error=None, component=0):
+    """Gaussian log likelihood of the position offsets of one model component, without
+    the normalization.
+
+    :param delta_x: offsets in RA, one per image
+    :param delta_y: offsets in DEC, one per image
+    :param sigma: 1-sigma uncertainty in RA and DEC, used if cov_error is None
+    :param cov_error: cov_error[component][i] is the 2x2 covariance matrix of image i
+    :param component: index of the model component
+    :return: log likelihood
+    """
+    if cov_error is None:
+        return -np.sum((delta_x**2 + delta_y**2) / sigma**2 / 2)
+    delta = np.stack([delta_x, delta_y], axis=-1)
+    cov_inv = inv(cov_error[component][: len(delta)])
+    return -np.einsum("ni,nij,nj->", delta, cov_inv, delta) / 2

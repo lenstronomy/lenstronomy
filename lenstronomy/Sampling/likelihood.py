@@ -77,6 +77,7 @@ class Likelihood(object):
         kin_lens_light_idx=0,
         tracer_likelihood=False,
         tracer_likelihood_mask=None,
+        image_position_cov_error=None,
     ):
         """Initializing class.
 
@@ -128,6 +129,9 @@ class Likelihood(object):
         :param bimodal_time_delay_measurement: if True, two sets of delays are required.
             Only allowed for one set of point sources
         :type bimodal_time_delay_measurement: bool
+        :param image_position_cov_error: optional list with one entry per point source
+            model. Each entry is a list with one 2x2 covariance matrix in RA and DEC per
+            image. Used in place of image_position_uncertainty if set.
         """
         # TODO unpack also tracer model from kwargs_data
         (
@@ -204,6 +208,7 @@ class Likelihood(object):
             "ra_image_list": ra_image_list,
             "dec_image_list": dec_image_list,
             "image_position_uncertainty": image_position_uncertainty,
+            "image_position_cov_error": image_position_cov_error,
             "source_position_tolerance": source_position_tolerance,
             "source_position_sigma": source_position_sigma,
             "force_no_add_image": force_no_add_image,

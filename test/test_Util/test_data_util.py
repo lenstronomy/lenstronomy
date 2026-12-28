@@ -58,8 +58,17 @@ def test_bkg_noise():
 
 
 def test_flux_noise():
+    # 1000 counts have a Poisson noise of sqrt(1000) counts
     noise = data_util.flux_noise(cps_pixel=10, exposure_time=100)
-    npt.assert_almost_equal(noise, 1, decimal=5)
+    npt.assert_almost_equal(noise, np.sqrt(1000) / 100, decimal=8)
+
+    # same noise as the SimulationAPI
+    from lenstronomy.SimulationAPI.observation_api import SingleBand
+
+    flux = np.array([0.1, 1, 50])
+    band = SingleBand(pixel_scale=0.1, exposure_time=900, magnitude_zero_point=25)
+    noise = data_util.flux_noise(cps_pixel=flux, exposure_time=900)
+    npt.assert_almost_equal(noise, band.flux_noise(flux), decimal=8)
 
 
 def test_magnitude2amplitude():

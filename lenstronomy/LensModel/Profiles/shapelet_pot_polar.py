@@ -53,14 +53,17 @@ class PolarShapelets(LensProfileBase):
         d^f/dy^2."""
         shapelets = self._createShapelet(coeffs)
         r, phi = param_util.cart2polar(x, y, center_x=center_x, center_y=center_y)
-        kappa_shapelets = self._kappaShapelets(shapelets, beta)
-        gamma1_shapelets, gamma2_shapelets = self._gammaShapelets(shapelets, beta)
-        kappa_value = self._shapelet_output(r, phi, beta, kappa_shapelets)
-        gamma1_value = self._shapelet_output(r, phi, beta, gamma1_shapelets)
-        gamma2_value = self._shapelet_output(r, phi, beta, gamma2_shapelets)
-        f_xx = kappa_value + gamma1_value
-        f_xy = gamma2_value
-        f_yy = kappa_value - gamma1_value
+
+        # The Hessian is the gradient of the deflection.
+        alpha1_shapelets, alpha2_shapelets = self._alphaShapelets(shapelets, beta)
+
+        f_xx_shapelets, f_xy_shapelets = self._alphaShapelets(alpha1_shapelets, beta)
+        _, f_yy_shapelets = self._alphaShapelets(alpha2_shapelets, beta)
+
+        f_xx = self._shapelet_output(r, phi, beta, f_xx_shapelets)
+        f_xy = self._shapelet_output(r, phi, beta, f_xy_shapelets)
+        f_yy = self._shapelet_output(r, phi, beta, f_yy_shapelets)
+
         return f_xx, f_xy, f_xy, f_yy
 
     def _createShapelet(self, coeff):
@@ -160,26 +163,6 @@ class PolarShapelets(LensProfileBase):
             * np.exp(-1j * m * phi)
         )
 
-    def _kappaShapelets(self, shapelets, beta):
-        """Calculates the convergence kappa given lensing potential shapelet
-        coefficients (laplacian/2) :param shapelets: set of shapelets [l=,r=,a_lr=]
-        :type shapelets: array of size (n,3) :returns:  set of kappa shapelets.
-
-        :raises: AttributeError, KeyError
-        """
-        output = np.zeros((len(shapelets) + 1, len(shapelets) + 1), "complex")
-        for nl in range(0, len(shapelets)):
-            for nr in range(0, len(shapelets)):
-                a_lr = shapelets[nl][nr]
-                if nl > 0:
-                    output[nl - 1][nr + 1] += a_lr * np.sqrt(nl * (nr + 1)) / 2
-                    if nr > 0:
-                        output[nl - 1][nr - 1] += a_lr * np.sqrt(nl * nr) / 2
-                output[nl + 1][nr + 1] += a_lr * np.sqrt((nl + 1) * (nr + 1)) / 2
-                if nr > 0:
-                    output[nl + 1][nr - 1] += a_lr * np.sqrt((nl + 1) * nr) / 2
-        return output / beta**2
-
     def _alphaShapelets(self, shapelets, beta):
         """Calculates the deflection angles given lensing potential shapelet
         coefficients (laplacian/2) :param shapelets: set of shapelets [l=,r=,a_lr=]
@@ -203,41 +186,6 @@ class PolarShapelets(LensProfileBase):
                     output_x[nl][nr - 1] += a_lr * np.sqrt(nr) / 2
                     output_y[nl][nr - 1] -= a_lr * np.sqrt(nr) / 2 * 1j
         return output_x / beta, output_y / beta  # attention complex numbers!!!!
-
-    def _gammaShapelets(self, shapelets, beta):
-        """Calculates the shear gamma given lensing potential shapelet coefficients
-        :param shapelets: set of shapelets [l=,r=,a_lr=] :type shapelets: array of size
-        (n,3) :returns:  set of alpha shapelets.
-
-        :raises: AttributeError, KeyError
-        """
-        output_x = np.zeros((len(shapelets) + 2, len(shapelets) + 2), "complex")
-        output_y = np.zeros((len(shapelets) + 2, len(shapelets) + 2), "complex")
-        for nl in range(0, len(shapelets)):
-            for nr in range(0, len(shapelets)):
-                a_lr = shapelets[nl][nr]
-                output_x[nl + 2][nr] += a_lr * np.sqrt((nl + 1) * (nl + 2)) / 2
-                output_x[nl][nr + 2] += a_lr * np.sqrt((nr + 1) * (nr + 2)) / 2
-                output_x[nl][nr] += a_lr * (1 - (nr + 1) - (nl + 1))
-                if nl > 1:
-                    output_x[nl - 2][nr] += a_lr * np.sqrt((nl) * (nl - 1)) / 2
-                if nr > 1:
-                    output_x[nl][nr - 2] += a_lr * np.sqrt((nr) * (nr - 1)) / 2
-
-                output_y[nl + 2][nr] += a_lr * np.sqrt((nl + 1) * (nl + 2)) * 1j / 4
-                output_y[nl][nr + 2] -= a_lr * np.sqrt((nr + 1) * (nr + 2)) * 1j / 4
-                if nl > 0:
-                    output_y[nl - 1][nr + 1] += a_lr * np.sqrt((nl) * (nr + 1)) * 1j / 2
-                if nr > 0:
-                    output_y[nl + 1][nr - 1] -= a_lr * np.sqrt((nr) * (nl + 1)) * 1j / 2
-                if nl > 1:
-                    output_y[nl - 2][nr] -= a_lr * np.sqrt((nl) * (nl - 1)) * 1j / 4
-                if nr > 1:
-                    output_y[nl][nr - 2] += a_lr * np.sqrt((nr) * (nr - 1)) * 1j / 4
-        return (
-            output_x / beta**2,
-            output_y / beta**2,
-        )  # attention complex numbers!!!!
 
     @staticmethod
     def _get_num_l(n_coeffs):

@@ -300,6 +300,19 @@ class TestNumericsProfile(object):
         lens_model = ["SHAPELETS_CART"]
         self.assert_differentials(lens_model, kwargs)
 
+    def test_shapelets_pot_polar(self):
+        lens_model = ["SHAPELETS_POLAR"]
+        kwargs = {"coeffs": [0, 1, 2, 3, 4, 5], "beta": 0.3}
+        self.assert_differentials(lens_model, kwargs)
+
+        kwargs = {
+            "coeffs": [0, 1, 2, 3, 4, 5],
+            "beta": 1.0,
+            "center_x": 0.4,
+            "center_y": -0.7,
+        }
+        self.assert_differentials(lens_model, kwargs)
+
     def test_sis_truncate(self):
         kwargs = {"theta_E": 0.5, "r_trunc": 2.0}
         lens_model = ["SIS_TRUNCATED"]

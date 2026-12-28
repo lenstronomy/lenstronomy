@@ -396,9 +396,17 @@ class ImageLinearFit(ImageModel):
             A[n, :] = np.nan_to_num(self.image2array_masked(image), copy=False)
             n += 1
         # response of deflector light profile (or any other un-lensed extended components)
+        n_linear_list = self.LensLightModel.num_param_linear_list(kwargs_lens_light)
+        uniform_list = [
+            uniform
+            for uniform, n_linear in zip(self._uniform_lens_light(), n_linear_list)
+            for _ in range(n_linear)
+        ]
         for i in range(0, n_lens_light):
             image = lens_light_response[i]
-            image = self.ImageNumerics.re_size_convolve(image, unconvolved=unconvolved)
+            image = self.ImageNumerics.re_size_convolve(
+                image, unconvolved=unconvolved or uniform_list[i]
+            )
             A[n, :] = np.nan_to_num(self.image2array_masked(image), copy=False)
             n += 1
         # response of point sources

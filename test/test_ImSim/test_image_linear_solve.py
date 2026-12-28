@@ -188,3 +188,23 @@ class TestImageLinearFit(object):
             self.kwargs_ps, self.kwargs_lens
         )
         npt.assert_almost_equal(ra[0][0], ra_pos[0][0] - 0.1, decimal=5)
+
+    def test_linear_response_uniform(self):
+        """The linear response matrix and image() treat UNIFORM lens light alike."""
+        data = ImageData(**sim_util.data_configure_simple(20, 0.1, 100, 1))
+        psf = PSF(psf_type="PIXEL", kernel_point_source=np.ones((5, 5)))
+        light_model = LightModel(
+            light_model_list=["MULTI_GAUSSIAN", "UNIFORM", "SERSIC_ELLIPSE_Q_PHI"]
+        )
+        kwargs_lens_light = [
+            {"amp": [1, 2], "sigma": [0.2, 0.4]},
+            {"amp": 3},
+            {"amp": 4, "R_sersic": 0.5, "n_sersic": 1, "q": 0.8, "phi": 0.3},
+        ]
+        model = ImageLinearFit(data, psf, lens_light_model_class=light_model)
+        response = model.linear_response_matrix(None, None, kwargs_lens_light, None)
+        npt.assert_allclose(response[2], 0.1**2)
+        npt.assert_allclose(
+            np.dot([1, 2, 3, 4], response),
+            model.image(kwargs_lens_light=kwargs_lens_light).flatten(),
+        )

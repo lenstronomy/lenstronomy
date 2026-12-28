@@ -517,15 +517,40 @@ class ImageModel(object):
         lens_light = self.LensLightModel.surface_brightness(
             ra_grid, dec_grid, kwargs_lens_light, k=k
         )
+        uniform = self.LensLightModel.surface_brightness(
+            ra_grid, dec_grid, kwargs_lens_light, k=self._uniform_lens_light(k=k)
+        )
 
         # multiply with primary beam before convolution, if applicable.
         if apply_primary_beam and self._pb is not None:
             lens_light *= self._pb_1d
 
         lens_light_final = self.ImageNumerics.re_size_convolve(
-            lens_light, unconvolved=unconvolved
+            lens_light - uniform, unconvolved=unconvolved
+        )
+        lens_light_final += self.ImageNumerics.re_size_convolve(
+            uniform, unconvolved=True
         )
         return lens_light_final * self._flux_scaling
+
+    def _uniform_lens_light(self, k=None):
+        """Selects the UNIFORM lens light profiles, which are not convolved.
+
+        A normalized PSF does not change them, but the zero padding of the convolution
+        darkens the edges of the image. With a primary beam or a PSF that is not
+        normalized, they are convolved like all other profiles.
+
+        :param k: integer or list of integers for selecting subsets of light profiles
+        :return: list of bools, one per lens light profile
+        """
+        constant = (
+            self._pb is None and self.PSF._kernel_point_source_normalisation is True
+        )
+        selected = self.LensLightModel._bool_list(k=k)
+        return [
+            constant and selected[i] and profile == "UNIFORM"
+            for i, profile in enumerate(self.LensLightModel.profile_type_list)
+        ]
 
     def _lens_surface_brightness_pixelbased(self, kwargs_lens_light, k=None):
         """

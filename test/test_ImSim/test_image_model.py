@@ -165,6 +165,36 @@ class TestImageModel(object):
             lens_flux[50, 50], 4.7310552067454452 * 0.05**2, decimal=4
         )
 
+    def test_uniform_lens_light(self):
+        """A normalized PSF does not change a uniform background."""
+        data = ImageData(**sim_util.data_configure_simple(20, 0.1, 100, 1))
+        light_model = LightModel(light_model_list=["UNIFORM", "SERSIC"])
+        kwargs_lens_light = [
+            {"amp": 2.0},
+            {"amp": 1.0, "R_sersic": 0.1, "n_sersic": 2, "center_x": 0, "center_y": 0},
+        ]
+        kernel = np.ones((5, 5)) / 5**2
+
+        psf = PSF(psf_type="PIXEL", kernel_point_source=kernel)
+        model = ImageModel(data, psf, lens_light_model_class=light_model)
+        total = model.lens_surface_brightness(kwargs_lens_light)
+        sersic = model.lens_surface_brightness(kwargs_lens_light, k=1)
+        npt.assert_allclose(total - sersic, 2 * 0.1**2)
+        npt.assert_allclose(
+            model.lens_surface_brightness(kwargs_lens_light, k=0), 2 * 0.1**2
+        )
+
+        # PSF without normalization, as used for interferometric data
+        psf = PSF(
+            psf_type="PIXEL",
+            kernel_point_source=2 * kernel,
+            kernel_point_source_normalisation=False,
+        )
+        model = ImageModel(data, psf, lens_light_model_class=light_model)
+        uniform = model.lens_surface_brightness(kwargs_lens_light, k=0)
+        npt.assert_allclose(uniform[10, 10], 2 * 2 * 0.1**2)
+        npt.assert_allclose(uniform[0, 0], 2 * 2 * 0.1**2 * 3**2 / 5**2)
+
     def test_image_with_params(self):
         model = self.imageModel.image(
             self.kwargs_lens,

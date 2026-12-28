@@ -10,25 +10,34 @@ export, __all__ = exporter()
 
 @export
 def half_light_radius(lens_light, x_grid, y_grid, center_x=0, center_y=0):
-    """
+    """Find the first sampled radius enclosing more than half the positive flux.
 
-    :param lens_light: array of surface brightness
+    :param lens_light: array of surface brightness, with negative values ignored
     :param x_grid: x-axis coordinates
     :param y_grid: y-axis coordinates
     :param center_x: center of light
     :param center_y: center of light
-    :return:
+    :return: half-light radius, or -1 if there is no measurable flux
     """
-    lens_light[lens_light < 0] = 0
-    total_flux_2 = np.sum(lens_light) / 2.0
-    r_max = np.max(np.sqrt((x_grid - center_x) ** 2 + (y_grid - center_y) ** 2))
-    for i in range(1000):
-        r = i / 500.0 * r_max
-        mask = mask_util.mask_azimuthal(x_grid, y_grid, center_x, center_y, r)
-        flux_enclosed = np.sum(np.array(lens_light) * mask)
-        if flux_enclosed > total_flux_2:
-            return r
-    return -1
+    light = np.maximum(lens_light, 0)
+    half_flux = np.sum(light) / 2.0
+    if not np.isfinite(half_flux) or half_flux <= 0:
+        return -1
+
+    distance = np.sqrt((x_grid - center_x) ** 2 + (y_grid - center_y) ** 2)
+    r_max = np.max(distance)
+    # Non-negative light makes enclosed flux monotonic on the original radius grid.
+    steps = 500
+    low, high = 0, steps
+    while low < high:
+        mid = (low + high) // 2
+        radius = mid / steps * r_max
+        mask = (distance <= radius).astype(int)
+        if np.sum(light * mask) > half_flux:
+            high = mid
+        else:
+            low = mid + 1
+    return low / steps * r_max
 
 
 @export

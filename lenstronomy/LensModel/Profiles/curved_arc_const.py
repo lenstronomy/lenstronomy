@@ -230,7 +230,7 @@ class CurvedArcConst(LensProfileBase):
         # evaluate
 
         # move x-coordinate to circle intercept with x-axis
-        if isinstance(x, int) or isinstance(x, float):
+        if np.ndim(x) == 0:
             if abs(y__) > r:
                 f__x, f__y = 0, 0
             else:
@@ -238,10 +238,10 @@ class CurvedArcConst(LensProfileBase):
 
         else:
             f__x, f__y = np.zeros_like(x__), np.zeros_like(y__)
-            _y__ = y__[y__ <= r]
-            _f__x, _f__y = self._deflection(_y__, r, tangential_stretch)
-            f__x[y__ <= r] = _f__x
-            f__y[y__ <= r] = _f__y
+            inside = np.abs(y__) <= r
+            _f__x, _f__y = self._deflection(y__[inside], r, tangential_stretch)
+            f__x[inside] = _f__x
+            f__y[inside] = _f__y
 
         # rotate back
         f_x, f_y = util.rotate(f__x, f__y, -direction)
@@ -315,7 +315,7 @@ class CurvedArcConst(LensProfileBase):
     def _deflection(y, r, tangential_stretch):
         """
 
-        :param y: off-axis coordinate, require all entries to be <=r !
+        :param y: off-axis coordinate, require all entries to be within -r and r !
         :param r: curvature radius
         :param tangential_stretch: tangential stretch
         :return: deflections f_x, f_y

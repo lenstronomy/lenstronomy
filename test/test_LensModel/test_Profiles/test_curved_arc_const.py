@@ -3,6 +3,7 @@ __author__ = "sibirrer"
 import numpy as np
 import numpy.testing as npt
 import pytest
+from lenstronomy.LensModel.lens_model import LensModel
 from lenstronomy.LensModel.Profiles.curved_arc_sis_mst import CurvedArcSISMST
 from lenstronomy.LensModel.Profiles.curved_arc_const import (
     CurvedArcConstMST,
@@ -71,6 +72,19 @@ class TestCurvedArcConst(object):
         npt.assert_almost_equal(f_x_const, 0)
         npt.assert_almost_equal(f_y_const, 0)
 
+        # arrays give the same as single positions, on both sides of the arc
+        y = np.array([-1000.0, -2.0, -1.0, 0.0, 1.0, 2.0, 1000.0])
+        x = np.zeros_like(y)
+        f_x_const, f_y_const = self.arc_const.derivatives(x, y, **kwargs_arc)
+        f_x_single, f_y_single = np.transpose(
+            [self.arc_const.derivatives(0.0, float(y_), **kwargs_arc) for y_ in y]
+        )
+        npt.assert_allclose(f_x_const, f_x_single)
+        npt.assert_allclose(f_y_const, f_y_single)
+        npt.assert_allclose(f_x_const[[0, 1, 5, 6]], 0)
+        npt.assert_allclose(f_y_const[[0, 1, 5, 6]], 0)
+        npt.assert_allclose(self.arc_const.hessian(x, y, **kwargs_arc)[0][:2], 0)
+
     def test_hessian(self):
         kwargs_arc = {
             "tangential_stretch": 5,
@@ -132,6 +146,33 @@ class TestCurvedArcConstMST(object):
             "center_y": 0,
         }
         # npt.assert_raises(Exception, self.arc_const.hessian, 0., 0., **kwargs_arc)
+
+
+@pytest.mark.parametrize(
+    "lens_model, radial_stretch",
+    [("CURVED_ARC_CONST", {}), ("CURVED_ARC_CONST_MST", {"radial_stretch": 1.3})],
+)
+def test_single_position_in_lens_model(lens_model, radial_stretch):
+    # LensModel passes a single position on as an array without dimensions
+    lens = LensModel([lens_model])
+    kwargs = [
+        {
+            "tangential_stretch": 3,
+            "curvature": 0.8,
+            "direction": 0.5,
+            "center_x": 0,
+            "center_y": 0,
+            **radial_stretch,
+        }
+    ]
+    x, y = np.array([0.0, 0.3, 0.0]), np.array([0.5, -2.0, 2.0])
+    alpha = np.array(lens.alpha(x, y, kwargs))
+    magnification = lens.magnification(x, y, kwargs)
+    for i in range(len(x)):
+        npt.assert_allclose(lens.alpha(x[i], y[i], kwargs), alpha[:, i])
+        npt.assert_allclose(
+            lens.magnification(x[i], y[i], kwargs), magnification[i], rtol=1e-6
+        )
 
 
 if __name__ == "__main__":

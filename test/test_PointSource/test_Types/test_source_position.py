@@ -78,6 +78,14 @@ class TestLensedPosition(object):
         npt.assert_almost_equal(amp_mag, self.kwargs_mag["source_amp"])
         assert amp != amp_mag
 
+        # recover the intrinsic amplitude from the magnified images, also for images
+        # with negative parity
+        point_amp = self.ps_mag.image_amplitude(self.kwargs_mag, self.kwargs_lens)
+        assert len(point_amp) == 2
+        kwargs = {"point_amp": point_amp, "ra_source": 0.1, "dec_source": 0}
+        amp = self.ps.source_amplitude(kwargs, kwargs_lens=self.kwargs_lens)
+        npt.assert_almost_equal(amp, self.kwargs_mag["source_amp"], decimal=8)
+
 
 if __name__ == "__main__":
     pytest.main()

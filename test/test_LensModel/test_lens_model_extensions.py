@@ -174,6 +174,33 @@ class TestLensModelExtensions(object):
         )
         npt.assert_almost_equal(mag_polar_grid, mag_square_grid, decimal=5)
 
+    def test_magnification_finite_polar_grid_orientation(self):
+        # the ellipse has to follow the arc at any position angle
+        extension = LensModelExtensions(LensModel(["SIS"]))
+        center_x, center_y = 0.5, -0.3
+        kwargs_lens = [{"theta_E": 1.0, "center_x": center_x, "center_y": center_y}]
+        phi = np.linspace(0, 2 * np.pi, 8, endpoint=False)
+        for r in [1.2, 0.8]:
+            x_image = center_x + r * np.cos(phi)
+            y_image = center_y + r * np.sin(phi)
+            kwargs = {"source_sigma": 0.003, "window_size": 0.1, "grid_number": 200}
+            mag_square_grid = extension.magnification_finite(
+                x_image, y_image, kwargs_lens, **kwargs
+            )
+            mag_polar_grid = extension.magnification_finite(
+                x_image, y_image, kwargs_lens, polar_grid=True, **kwargs
+            )
+            npt.assert_allclose(mag_polar_grid, mag_square_grid, rtol=0.01)
+
+    def test_magnification_finite_integer_position(self):
+        extension = LensModelExtensions(LensModel(["SIS"]))
+        kwargs_lens = [{"theta_E": 1.0, "center_x": 0, "center_y": 0}]
+        for polar_grid in [False, True]:
+            mag = extension.magnification_finite(
+                np.array([3, 0]), np.array([0, 3]), kwargs_lens, polar_grid=polar_grid
+            )
+            npt.assert_almost_equal(mag, 1.5, decimal=3)
+
     def test_magnification_finite_adaptive(self):
         lens_model_list = ["EPL", "SHEAR"]
         z_source = 1.5

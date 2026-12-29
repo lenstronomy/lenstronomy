@@ -236,8 +236,13 @@ class LensModelExtensions(object):
         :param window_size: size of window to compute the finite flux
         :param grid_number: number of grid cells per axis in the window to numerically
             compute the flux
+        :param polar_grid: bool, if True, only computes the flux within an ellipse whose
+            major axis follows the direction in which the image is stretched most
+        :param aspect_ratio: minor / major axis of the ellipse if polar_grid is True.
+            The major axis is window_size
         :return: numerically computed brightness of the sources
         """
+        x_pos, y_pos = np.asarray(x_pos, dtype=float), np.asarray(y_pos, dtype=float)
         mag_finite = np.zeros_like(x_pos)
         delta_pix = float(window_size) / grid_number
         from lenstronomy.LightModel.Profiles.gaussian import Gaussian
@@ -259,8 +264,12 @@ class LensModelExtensions(object):
             center_x, center_y = self._lensModel.ray_shooting(ra, dec, kwargs_lens)
 
             if polar_grid is True:
-                theta = np.arctan2(dec, ra)
-                xcoord, ycoord = util.rotate(x_grid, y_grid, theta)
+                w1, w2, v11, v12, v21, v22 = self.hessian_eigenvectors(
+                    ra, dec, kwargs_lens
+                )
+                # the image is stretched by 1 / |w| along the eigenvectors
+                v_x, v_y = (v11, v12) if abs(w1) < abs(w2) else (v21, v22)
+                xcoord, ycoord = util.rotate(x_grid, y_grid, -np.arctan2(v_y, v_x))
             else:
                 xcoord, ycoord = x_grid, y_grid
 

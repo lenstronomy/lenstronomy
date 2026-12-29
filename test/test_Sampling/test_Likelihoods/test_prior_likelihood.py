@@ -2,6 +2,7 @@ from lenstronomy.Sampling.Likelihoods.prior_likelihood import PriorLikelihood
 import numpy.testing as npt
 import numpy as np
 import pytest
+from scipy.stats import lognorm
 
 
 class TestImageLikelihood(object):
@@ -54,7 +55,7 @@ class TestImageLikelihood(object):
             kwargs_ps=[],
             kwargs_special=kwargs_cosmo,
         )
-        assert logL == -3.0
+        npt.assert_almost_equal(logL, -np.log(2), decimal=8)
 
         kwargs_lens = [{"gamma": 2.1}]
         kwargs_cosmo = {"source_size": 1.1}
@@ -65,7 +66,21 @@ class TestImageLikelihood(object):
             kwargs_ps=[],
             kwargs_special=kwargs_cosmo,
         )
-        npt.assert_almost_equal(logL, -3.7732255247006443, decimal=8)
+        # log density of the lognormal distribution without the constant normalization
+        logL_scipy = lognorm.logpdf(2.1, 0.1, scale=2) + lognorm.logpdf(1.1, 0.1)
+        norm = 2 * np.log(0.1 * np.sqrt(2 * np.pi))
+        npt.assert_almost_equal(logL, logL_scipy + norm, decimal=8)
+
+        # no density at zero or below
+        for value in [0, 0.0, -1.0]:
+            logL = self.prior_lognormal.logL(
+                kwargs_lens=[{"gamma": value}], kwargs_special={"source_size": 1}
+            )
+            assert logL == -np.inf
+            logL = self.prior_lognormal.logL(
+                kwargs_lens=[{"gamma": 2}], kwargs_special={"source_size": value}
+            )
+            assert logL == -np.inf
 
     def gauss(self, x, mean, simga):
         return np.exp(-(((x - mean) / (simga)) ** 2) / 2) / np.sqrt(2 * np.pi) / simga

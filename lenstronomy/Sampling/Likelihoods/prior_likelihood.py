@@ -229,7 +229,11 @@ class PriorLikelihood(object):
         for i in range(len(prior_list)):
             index, param_name, value, sigma = prior_list[i]
             model_value = kwargs_list[index][param_name]
-            dist = (np.log(model_value) - value) ** 2 / sigma**2 / 2 + model_value
+            dist = (np.log(model_value) - value) ** 2 / sigma**2 / 2 + np.log(
+                model_value
+            )
+            # the density is zero for values of zero or below
+            dist = np.where(np.asarray(model_value) <= 0, np.inf, dist)
             logL -= np.sum(dist)
         return logL
 
@@ -246,6 +250,10 @@ class PriorLikelihood(object):
         for i in range(len(prior_list)):
             param_name, value, sigma = prior_list[i]
             model_value = kwargs[param_name]
-            dist = (np.log(model_value) - value) ** 2 / sigma**2 / 2 + model_value
+            dist = (np.log(model_value) - value) ** 2 / sigma**2 / 2 + np.log(
+                model_value
+            )
+            # the density is zero for values of zero or below
+            dist = np.where(np.asarray(model_value) <= 0, np.inf, dist)
             logL -= np.sum(dist)
         return logL

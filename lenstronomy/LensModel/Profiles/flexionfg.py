@@ -128,12 +128,12 @@ class Flexionfg(LensProfileBase):
 
         :param F1: F1 flexion, derivative of kappa in x direction
         :param F2: F2 flexion, derivative of kappa in y direction
-        :param G1: G1 flexion
-        :param G2: G2 flexion
+        :param G1: G1 flexion, d(gamma1)/dx - d(gamma2)/dy
+        :param G2: G2 flexion, d(gamma2)/dx + d(gamma1)/dy
         :return: g1,g2,g3,g4 (phi_xxx, phi_xxy, phi_xyy, phi_yyy)
         """
         g1 = (3 * F1 + G1) * 0.5
-        g2 = (3 * F2 + G2) * 0.5
+        g2 = (F2 + G2) * 0.5
         g3 = (F1 - G1) * 0.5
-        g4 = (F2 - G2) * 0.5
+        g4 = (3 * F2 - G2) * 0.5
         return g1, g2, g3, g4

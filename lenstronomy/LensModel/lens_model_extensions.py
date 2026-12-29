@@ -906,6 +906,7 @@ class LensModelExtensions(object):
 
         # make circle of points around position of interest
         x_c, y_c = util.points_on_circle(radius=dr, num_points=20, connect_ends=False)
+        x_c, y_c = x + x_c, y + y_c
 
         c_x_list, c_y_list = [], []
         # loop through curved arc estimate and compute curvature centroid

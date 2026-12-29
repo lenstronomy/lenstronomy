@@ -344,6 +344,41 @@ class TestArcDistortions(object):
             kwargs_arc["curvature"], kwargs_arc_finite["curvature"], decimal=3
         )
 
+        # the curvature is the inverse distance to the center of the lens
+        center_x, center_y = 1, 1
+        kwargs_lens = [
+            {
+                "theta_E": theta_E,
+                "gamma": gamma,
+                "center_x": center_x,
+                "center_y": center_y,
+            }
+        ]
+        x_0, y_0 = 6, 3
+        kwargs_arc_finite = ext.curved_arc_finite_area(x_0, y_0, kwargs_lens, dr)
+        npt.assert_almost_equal(
+            kwargs_arc_finite["curvature"],
+            1 / np.hypot(x_0 - center_x, y_0 - center_y),
+            decimal=5,
+        )
+        npt.assert_almost_equal(
+            kwargs_arc_finite["direction"],
+            np.arctan2(y_0 - center_y, x_0 - center_x),
+            decimal=5,
+        )
+
+        # for a small area, the result is the local curved arc estimate
+        ext = LensModelExtensions(lensModel=LensModel(["SIE", "SHEAR"]))
+        kwargs_lens = [
+            {"theta_E": 1.0, "e1": 0.1, "e2": -0.05, "center_x": 0, "center_y": 0},
+            {"gamma1": 0.05, "gamma2": -0.03},
+        ]
+        x_0, y_0 = 1.1, 0.4
+        kwargs_arc = ext.curved_arc_estimate(x_0, y_0, kwargs_lens)
+        kwargs_arc_finite = ext.curved_arc_finite_area(x_0, y_0, kwargs_lens, dr)
+        for key in ["curvature", "direction", "radial_stretch", "tangential_stretch"]:
+            npt.assert_allclose(kwargs_arc_finite[key], kwargs_arc[key], rtol=5e-3)
+
     def test_curved_arc_estimate_tan_diff(self):
         arc_tan_diff = CurvedArcTanDiff()
         lens_model_list = ["SIE"]

@@ -154,6 +154,22 @@ class TestData(object):
             kernel_supersampled_origin, kernel_point_source_subsampled
         )
 
+        # not normalized and even-sized input
+        for num_pix in [55, 54]:
+            kernel = 10 * kernel_util.kernel_gaussian(
+                num_pix=num_pix, delta_pix=delta_pix / subsampling_res, fwhm=fwhm
+            )
+            psf = PSF(
+                psf_type="PIXEL",
+                kernel_point_source=kernel,
+                point_source_supersampling_factor=subsampling_res,
+            )
+            kernel_first = psf.kernel_point_source_supersampled(subsampling_res)
+            psf.kernel_point_source_supersampled(subsampling_res - 1)
+            kernel_again = psf.kernel_point_source_supersampled(subsampling_res)
+            npt.assert_almost_equal(np.sum(kernel_again), 1, decimal=8)
+            npt.assert_almost_equal(kernel_again, kernel_first, decimal=8)
+
     def test_fwhm(self):
         delta_pix = 1.0
         fwhm = 5.6

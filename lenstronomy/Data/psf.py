@@ -63,11 +63,6 @@ class PSF(object):
                 raise ValueError(
                     "kernel_point_source needs to be specified for PIXEL PSF type!"
                 )
-            # store the initial input PSF and supersampling factor
-            self._kernel_point_source_init = np.array(kernel_point_source)
-            self._point_source_supersampling_factor_init = (
-                point_source_supersampling_factor
-            )
             if len(kernel_point_source) % 2 == 0:
                 kernel_point_source_ = kernel_util.kernel_make_odd(kernel_point_source)
                 Warning(
@@ -78,6 +73,11 @@ class PSF(object):
                 kernel_point_source_ = copy.deepcopy(kernel_point_source)
             if kernel_point_source_normalisation is True:
                 kernel_point_source_ /= np.sum(kernel_point_source_)
+            # store the initial PSF and supersampling factor
+            self._kernel_point_source_init = np.array(kernel_point_source_)
+            self._point_source_supersampling_factor_init = (
+                point_source_supersampling_factor
+            )
             if point_source_supersampling_factor > 1:
                 self._kernel_point_source_supersampled = kernel_point_source_
                 self._point_source_supersampling_factor = (

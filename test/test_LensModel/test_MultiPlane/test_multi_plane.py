@@ -71,6 +71,55 @@ class TestMultiPlane(object):
             1, 0, kwargs_lens, z_stop=1.0
         )
 
+    def test_arrival_time_deflector_behind_source(self):
+        # deflectors behind the source do not change the arrival time
+        x, y = np.array([1.1, -0.9, 0.1]), np.array([0.2, 0.1, -0.95])
+        kwargs_lens = [{"theta_E": 1.0}, {"theta_E": 0.3, "center_x": 0.2}]
+        kwargs_model = {"z_source": 1.0, "z_source_convention": 2.5}
+
+        front = MultiPlane(
+            lens_model_list=["SIS"], lens_redshift_list=[0.5], **kwargs_model
+        )
+        both = MultiPlane(
+            lens_model_list=["SIS", "SIS"],
+            lens_redshift_list=[0.5, 1.5],
+            **kwargs_model
+        )
+        npt.assert_allclose(
+            both.arrival_time(x, y, kwargs_lens),
+            front.arrival_time(x, y, kwargs_lens[:1]),
+            rtol=1e-10,
+        )
+
+        # no deflector in front of the source
+        behind = MultiPlane(
+            lens_model_list=["SIS"], lens_redshift_list=[1.5], **kwargs_model
+        )
+        npt.assert_array_equal(behind.arrival_time(x, y, kwargs_lens[1:]), 0)
+
+    def test_arrival_time_deflector_at_source(self):
+        # images of the same source see the same potential of a deflector at the
+        # redshift of the source, their relative delays do not depend on it
+        beta = 0.1
+        x, y = np.array([1 + beta, -1 + beta]), np.zeros(2)
+        z_lens, z_source = 0.5, 1.0
+        kwargs_lens = [{"theta_E": 1.0}, {"theta_E": 0.3, "center_x": 0.4}]
+        front = MultiPlane(
+            z_source=z_source, lens_model_list=["SIS"], lens_redshift_list=[z_lens]
+        )
+        both = MultiPlane(
+            z_source=z_source,
+            z_source_convention=2.5,
+            lens_model_list=["SIS", "SIS"],
+            lens_redshift_list=[z_lens, z_source],
+        )
+        # rescale such that the Einstein radius is 1 for the source at z_source
+        theta_E = 1 / both.alpha(1.0, 0.0, kwargs_lens)[0]
+        kwargs_lens[0]["theta_E"] = theta_E
+        dt = both.arrival_time(x, y, kwargs_lens)
+        dt_front = front.arrival_time(x, y, [{"theta_E": 1.0}])
+        npt.assert_allclose(dt[1] - dt[0], dt_front[1] - dt_front[0], rtol=1e-6)
+
     def test_update_source_redshift(self):
         z_source = 1.5
         lens_model_list = ["SIS"]

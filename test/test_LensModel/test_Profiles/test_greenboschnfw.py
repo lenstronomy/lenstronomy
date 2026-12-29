@@ -127,6 +127,30 @@ def test_cache_and_set_dynamic_consistency():
     npt.assert_allclose(r1, r3)
 
 
+def test_change_of_parameters():
+    kwargs = dict(f_b=0.5, c_s=12.0, Rs=0.5, rho0ang=1.0, center_x=0.0, center_y=0.0)
+    x, y = np.array([0.1, 0.3, -0.7]), np.array([0.2, -0.4, 0.5])
+
+    def new_lens():
+        return LensModel(["GreenBoschNFW"], profile_kwargs_list=[{"num_bins": 50}])
+
+    def lensing(lens, **changed):
+        kw = [{**kwargs, **changed}]
+        return np.array(
+            [lens.potential(x, y, kw), *lens.alpha(x, y, kw), *lens.hessian(x, y, kw)]
+        )
+
+    lens = new_lens()
+    first = lensing(lens)
+    # all lensing quantities are proportional to rho0ang
+    npt.assert_allclose(lensing(lens, rho0ang=2.0), 2 * first, rtol=1e-6)
+    # the parameters used before make no difference
+    for changed in [{"rho0ang": 2.0}, {"Rs": 0.8}, {"f_b": 0.2}, {"c_s": 20.0}, {}]:
+        npt.assert_allclose(
+            lensing(lens, **changed), lensing(new_lens(), **changed), rtol=1e-10
+        )
+
+
 def test_cache_skips_quad(monkeypatch):
 
     calls = {"n": 0}

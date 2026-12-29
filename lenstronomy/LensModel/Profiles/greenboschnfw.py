@@ -245,6 +245,8 @@ class GreenBoschNFW(LensProfileBase):
             kappa_vals.append(kappa)
 
         kappa_r = np.array(kappa_vals)
+        # the interpolation still belongs to the previous parameters
+        self._rad_interp.set_dynamic()
         self._last_params = params
         self._cached = (kappa_r, r_bin)
 

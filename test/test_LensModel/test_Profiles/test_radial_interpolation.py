@@ -94,8 +94,11 @@ class TestRadialInterpolation(object):
         kwargs_interp = [{"r_bin": r_bin_log, "kappa_r": kappa_r_sis}]
 
         alpha_x, alpha_y = interp_profile.alpha(1, 0, kwargs=kwargs_interp)
+        hessian = interp_profile.hessian(1, 0, kwargs=kwargs_interp)
 
         interp_profile.set_dynamic()
         kwargs_interp = [{"r_bin": r_bin_log, "kappa_r": kappa_r_sis * 2}]
         alpha_x_new, alpha_y_new = interp_profile.alpha(1, 0, kwargs=kwargs_interp)
         assert alpha_x_new != alpha_x
+        hessian_new = interp_profile.hessian(1, 0, kwargs=kwargs_interp)
+        npt.assert_allclose(hessian_new, 2 * np.array(hessian), atol=1e-10)

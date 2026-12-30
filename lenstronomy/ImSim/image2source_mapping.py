@@ -86,8 +86,8 @@ class Image2SourceMapping(object):
                         "the one specified in the lens model."
                     )
 
-            # turn off multi source plane if all sources are at the same redshift
-            if len(list(set(self._source_redshift_list))) == 1:
+            # turn off multi source plane if all sources are at the redshift of the lens model
+            if set(self._source_redshift_list) == {self._lens_model.z_source}:
                 self._multi_source_plane = False
                 self._sorted_source_redshift_index = [0]
             else:
@@ -323,7 +323,7 @@ class Image2SourceMapping(object):
                             T_z_stop=self._T0z_list[index_source],
                         )
 
-                    if k is None or k == i:
+                    if k is None or k == index_source:
                         flux += self._light_model.surface_brightness(
                             x_source, y_source, kwargs_source, k=index_source
                         )

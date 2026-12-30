@@ -202,9 +202,9 @@ class LensEquationSolver(object):
             lambda_mst = (
                 1 - kappa
             )  # a mass sheet that compensates the convergence field
-            # source position mapping
-            x_ = (x - ra0) / lambda_mst
-            y_ = (y - dec0) / lambda_mst
+            # source position mapping (the deflection of the sheet is kappa * (x - ra0))
+            x_ = (x - kappa * ra0) / lambda_mst
+            y_ = (y - kappa * dec0) / lambda_mst
             # lens mapping
             # power-law scaling with mst
             # alpha = theta_E * (r2 / theta_E**2) ** (1 - gamma / 2.0)

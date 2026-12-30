@@ -635,5 +635,27 @@ def test_solver_with_two_bpl_profiles():
     npt.assert_allclose(beta_y, 0.05, atol=1e-8)
 
 
+def test_analytical_solver_convergence_offset():
+    kwargs_lens = [
+        {
+            "theta_E": 1.0,
+            "gamma": 2.1,
+            "e1": 0.1,
+            "e2": 0.05,
+            "center_x": 0.1,
+            "center_y": 0,
+        },
+        {"kappa": 0.1, "ra_0": 0.3, "dec_0": -0.2},
+    ]
+    lens_model = LensModel(["EPL", "CONVERGENCE"])
+    x, y = LensEquationSolver(lens_model).image_position_from_source(
+        0.05, 0.1, kwargs_lens, solver="analytical"
+    )
+    assert len(x) >= 2
+    beta_x, beta_y = lens_model.ray_shooting(x, y, kwargs_lens)
+    npt.assert_allclose(beta_x, 0.05, atol=1e-8)
+    npt.assert_allclose(beta_y, 0.1, atol=1e-8)
+
+
 if __name__ == "__main__":
     pytest.main()

@@ -441,5 +441,26 @@ def test_single_source_redshift_below_lens_z_source():
     npt.assert_allclose(flux, flux_z1)
 
 
+def test_image_flux_joint_k_unsorted_redshifts():
+    lens_model = LensModel(
+        ["SIS"], lens_redshift_list=[0.5], z_source=3.0, multi_plane=True
+    )
+    kwargs_lens = [{"theta_E": 1.0, "center_x": 0, "center_y": 0}]
+    gaussian = {"amp": 1, "sigma": 0.3, "center_x": 0.1, "center_y": 0}
+    x, y = np.array([1.2, 0.9]), np.array([0.1, 0.3])
+
+    def flux(redshift_list, k=None):
+        light_model = LightModel(
+            ["GAUSSIAN"] * len(redshift_list), source_redshift_list=redshift_list
+        )
+        mapping = Image2SourceMapping(lens_model, light_model)
+        return mapping.image_flux_joint(
+            x, y, kwargs_lens, [gaussian] * len(redshift_list), k=k
+        )
+
+    npt.assert_allclose(flux([3.0, 1.0], k=1), flux([1.0]))
+    npt.assert_allclose(flux([3.0, 1.0], k=0), flux([3.0]))
+
+
 if __name__ == "__main__":
     pytest.main()

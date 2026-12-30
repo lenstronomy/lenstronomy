@@ -323,7 +323,7 @@ class Image2SourceMapping(object):
                             T_z_stop=self._T0z_list[index_source],
                         )
 
-                    if k is None or k == i:
+                    if k is None or k == index_source:
                         flux += self._light_model.surface_brightness(
                             x_source, y_source, kwargs_source, k=index_source
                         )

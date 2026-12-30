@@ -229,6 +229,24 @@ class TestPointSource(object):
         npt.assert_almost_equal(y_new, np.array([0.01, 0]), decimal=7)
 
 
+def test_width_search_factor():
+    # two images, at (-0.6, -0.2) and at (1.1, 0.7) outside of the search window
+    kwargs_solver = {"search_window": 1.6, "min_distance": 0.05}
+    kwargs_lens = [{"theta_E": 1, "e1": 0.1, "e2": 0.05, "center_x": 0, "center_y": 0}]
+    point_source = PointSource(
+        point_source_type_list=["SOURCE_POSITION"],
+        lens_model=LensModel(lens_model_list=["SIE"]),
+        kwargs_lens_eqn_solver=kwargs_solver,
+    )
+    kwargs_ps = [{"ra_source": 0.3, "dec_source": 0.13}]
+    for factor, num_images in [(1, 1), (1.5, 2), (1, 1)]:
+        x_image_list, _ = point_source.image_position(
+            kwargs_ps, kwargs_lens, width_search_factor=factor
+        )
+        assert len(x_image_list[0]) == num_images
+    assert kwargs_solver["search_window"] == 1.6
+
+
 class TestPointSourceFixedMag(object):
     def setup_method(self):
         lensModel = LensModel(lens_model_list=["SPEP"])

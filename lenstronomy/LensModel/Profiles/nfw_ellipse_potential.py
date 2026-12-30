@@ -48,7 +48,7 @@ class NFWEllipsePotential(LensProfileBase):
         self.nfw = NFW(
             interpol=interpol, num_interp_X=num_interp_X, max_interp_X=max_interp_X
         )
-        self._diff = 0.0000000001
+        self._diff = 0.000001
         super(NFWEllipsePotential, self).__init__()
 
     def function(self, x, y, Rs, alpha_Rs, e1, e2, center_x=0, center_y=0):

@@ -1,6 +1,7 @@
 __author__ = "sibirrer"
 
 import numpy as np
+import pytest
 import numpy.testing as npt
 
 from lenstronomy.LensModel.lens_model import LensModel
@@ -988,4 +989,24 @@ def test_gnfw_ellipse_gauss_dec_precision():
         lens_model.hessian(x, y, kwargs),
         lens_model.hessian(x, y, kwargs, diff=1e-4),
         atol=1e-6,
+    )
+
+
+@pytest.mark.parametrize(
+    "lens_model, kwargs",
+    [
+        ("NFW_ELLIPSE_POTENTIAL", {"alpha_Rs": 1.0}),
+        ("TNFW_ELLIPSE_POTENTIAL", {"alpha_Rs": 1.0, "r_trunc": 8.0}),
+        ("HERNQUIST_ELLIPSE_POTENTIAL", {"sigma0": 1.0}),
+    ],
+)
+def test_elliptical_potential_round_off(lens_model, kwargs):
+    # positions of several arc seconds, where a small step is dominated by round-off
+    x, y = np.random.RandomState(42).uniform(1, 10, size=(2, 1000))
+    lens_model = LensModel([lens_model])
+    kwargs = [{"Rs": 5.0, "e1": 0.1, "e2": -0.07, **kwargs}]
+    npt.assert_allclose(
+        lens_model.hessian(x, y, kwargs),
+        lens_model.hessian(x, y, kwargs, diff=1e-4),
+        atol=5e-6,
     )

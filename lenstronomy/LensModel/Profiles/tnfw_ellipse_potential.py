@@ -42,7 +42,7 @@ class TNFWELLIPSEPotential(LensProfileBase):
     def __init__(self):
         """"""
         self.tnfw = TNFW()
-        self._diff = 0.0000000001
+        self._diff = 0.000001
         super(TNFWELLIPSEPotential, self).__init__()
 
     def function(self, x, y, Rs, alpha_Rs, r_trunc, e1, e2, center_x=0, center_y=0):

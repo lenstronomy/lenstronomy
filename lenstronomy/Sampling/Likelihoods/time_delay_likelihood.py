@@ -115,7 +115,14 @@ class TimeDelayLikelihood(object):
 
         self._measurement_bool_list = time_delay_measurement_bool_list
 
-    def logL(self, kwargs_lens, kwargs_ps, kwargs_cosmo, lambda_mst=1):
+    def logL(
+        self,
+        kwargs_lens,
+        kwargs_ps,
+        kwargs_cosmo,
+        lambda_mst=1,
+        update_cosmology=True,
+    ):
         """Routine to compute the log likelihood of the time-delay distance.
 
         :param kwargs_lens: lens model kwargs list
@@ -124,17 +131,20 @@ class TimeDelayLikelihood(object):
         :param lambda_mst: mass-sheet transform of the input lens model that is not
             accounted for in the lens model parameters
         :type lambda_mst: float or int
+        :param update_cosmology: if True, sets the sampled cosmology in the lens model
+            (only with cosmology_sampling). False if this has already been done.
         :return: log likelihood of the model given the time delay data.
         """
-        x_pos, y_pos = self._pointSource.image_position(
-            kwargs_ps=kwargs_ps, kwargs_lens=kwargs_lens, original_position=True
-        )
-        if self._lensModel.cosmology_sampling:
+        # before the image positions, which depend on the cosmology
+        if update_cosmology and self._lensModel.cosmology_sampling:
             cosmo = get_astropy_cosmology(
                 cosmology_model=self._lensModel.cosmology_model,
                 param_kwargs=kwargs_cosmo,
             )
             self._lensModel.update_cosmology(cosmo)
+        x_pos, y_pos = self._pointSource.image_position(
+            kwargs_ps=kwargs_ps, kwargs_lens=kwargs_lens, original_position=True
+        )
 
         logL = 0
         for i in range(self._num_point_sources):

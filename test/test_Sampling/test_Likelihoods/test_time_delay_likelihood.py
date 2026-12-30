@@ -306,6 +306,41 @@ class TestTimeDelayLikelihood(object):
                 bimodal_measurement=True,
             )
 
+    def test_cosmology_sampling_source_position(self):
+        """The image positions are computed with the cosmology of the sample."""
+        kwargs_model = {
+            "lens_model_list": ["SIE", "SIS"],
+            "multi_plane": True,
+            "lens_redshift_list": [0.5, 1.0],
+            "z_source": 1.5,
+            "z_source_convention": 2.0,
+        }
+        kwargs_lens = [
+            {"theta_E": 1.0, "e1": 0.1, "e2": 0.05, "center_x": 0, "center_y": 0},
+            {"theta_E": 0.25, "center_x": 1.2, "center_y": 0.8},
+        ]
+        kwargs_ps = [{"ra_source": 0.1, "dec_source": 0.05}]
+
+        cosmo_true = FlatLambdaCDM(H0=75, Om0=0.45)
+        lens_model_true = LensModel(cosmo=cosmo_true, **kwargs_model)
+        x, y = PointSource(
+            ["SOURCE_POSITION"], lens_model=lens_model_true
+        ).image_position(kwargs_ps, kwargs_lens)
+        t_days = lens_model_true.arrival_time(x[0], y[0], kwargs_lens)
+        assert len(t_days) >= 2
+
+        lens_model = LensModel(
+            cosmo=FlatLambdaCDM(H0=70, Om0=0.3), cosmology_sampling=True, **kwargs_model
+        )
+        likelihood = TimeDelayLikelihood(
+            t_days[1:] - t_days[0],
+            0.01 * np.ones(len(t_days) - 1),
+            lens_model_class=lens_model,
+            point_source_class=PointSource(["SOURCE_POSITION"], lens_model=lens_model),
+        )
+        logL = likelihood.logL(kwargs_lens, kwargs_ps, {"H0": 75, "Om0": 0.45})
+        npt.assert_allclose(logL, 0, atol=1e-5)
+
     def test_multiplane(self):
         lensModel_mp = LensModel(
             lens_model_list=["SIE", "SIE"],

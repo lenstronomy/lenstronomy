@@ -8,6 +8,7 @@ from lenstronomy.Sampling.Likelihoods.flux_ratio_likelihood import FluxRatioLike
 from lenstronomy.Sampling.Likelihoods.prior_likelihood import PriorLikelihood
 from lenstronomy.Sampling.Likelihoods.kinematic_2D_likelihood import KinLikelihood
 from lenstronomy.ImSim.image2source_mapping import Image2SourceMapping
+from lenstronomy.Util.cosmo_util import get_astropy_cosmology
 import lenstronomy.Util.class_creator as class_creator
 import numpy as np
 
@@ -298,6 +299,7 @@ class Likelihood(object):
             _,
         ) = class_creator.create_class_instances(all_models=True, **kwargs_model)
         self.PointSource = point_source_class
+        self._lens_model_class = lens_model_class
         if kwargs_model.get("distance_ratio_sampling", False):
             self._image2source_mapping = Image2SourceMapping(
                 lens_model_class, source_model_class
@@ -404,6 +406,14 @@ class Likelihood(object):
                 print("custom added logL = %s" % logL_cond)
 
         if logL > -(10**18):  # so that custom logL may return -1e18 instead of -inf
+            if self._lens_model_class.cosmology_sampling:
+                # before the image positions are computed and cached
+                cosmo = get_astropy_cosmology(
+                    cosmology_model=self._lens_model_class.cosmology_model,
+                    param_kwargs=kwargs_special,
+                )
+                self._lens_model_class.update_cosmology(cosmo)
+
             logL_prior = self._prior_likelihood.logL(**kwargs_return)
             logL += logL_prior
             if verbose is True:
@@ -419,7 +429,7 @@ class Likelihood(object):
 
             if self._time_delay_likelihood is True:
                 logL_time_delay = self.time_delay_likelihood.logL(
-                    kwargs_lens, kwargs_ps, kwargs_special
+                    kwargs_lens, kwargs_ps, kwargs_special, update_cosmology=False
                 )
                 logL += logL_time_delay
                 if verbose is True:
@@ -442,7 +452,11 @@ class Likelihood(object):
                 if verbose is True:
                     print("kinematic logL = %s" % logL_kinematic_2d)
             logL += self._position_likelihood.logL(
-                kwargs_lens, kwargs_ps, kwargs_special, verbose=verbose
+                kwargs_lens,
+                kwargs_ps,
+                kwargs_special,
+                verbose=verbose,
+                update_cosmology=False,
             )
             if self._tracer_likelihood is True:
                 logL_tracer = self.tracer_likelihood.logL(param=param, **kwargs_return)

@@ -95,17 +95,26 @@ class PositionLikelihood(object):
             dec_image_list = []
         self._ra_image_list, self._dec_image_list = ra_image_list, dec_image_list
 
-    def logL(self, kwargs_lens, kwargs_ps, kwargs_special, verbose=False):
+    def logL(
+        self,
+        kwargs_lens,
+        kwargs_ps,
+        kwargs_special,
+        verbose=False,
+        update_cosmology=True,
+    ):
         """
 
         :param kwargs_lens: lens model parameter keyword argument list
         :param kwargs_ps: point source model parameter keyword argument list
         :param kwargs_special: special keyword arguments
         :param verbose: bool
+        :param update_cosmology: if True, sets the sampled cosmology in the lens model
+            (only with cosmology_sampling). False if this has already been done.
         :return: log likelihood of the optional likelihoods being computed
         """
         logL = 0
-        if self._lensModel.cosmology_sampling:
+        if update_cosmology and self._lensModel.cosmology_sampling:
             cosmo = get_astropy_cosmology(
                 cosmology_model=self._lensModel.cosmology_model,
                 param_kwargs=kwargs_special,

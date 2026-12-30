@@ -425,7 +425,18 @@ class PointSource(object):
                     if with_amp:
                         mag = self.image_amplitude(kwargs_ps, kwargs_lens, k=i)[0]
                     else:
-                        mag = self._lens_model.magnification(x_pos, y_pos, kwargs_lens)
+                        # the lens model is shared with the extended sources, so the
+                        # redshift is only changed for this point source
+                        z_source = self._lens_model.z_source
+                        try:
+                            self._lens_model.change_source_redshift(
+                                self._redshift_list[i]
+                            )
+                            mag = self._lens_model.magnification(
+                                x_pos, y_pos, kwargs_lens
+                            )
+                        finally:
+                            self._lens_model.change_source_redshift(z_source)
                         mag = np.abs(mag)
                     amp.append(list(mag))
                 else:

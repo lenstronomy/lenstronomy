@@ -208,3 +208,40 @@ class TestImageLinearFit(object):
             np.dot([1, 2, 3, 4], response),
             model.image(kwargs_lens_light=kwargs_lens_light).flatten(),
         )
+
+
+def test_likelihood_point_source_redshifts():
+    # the lens model is shared by the extended source and the point sources, a
+    # repeated call has to give the same likelihood
+    kwargs_data = sim_util.data_configure_simple(60, 0.05, 1000, 0.1, inverse=True)
+    lens_model = LensModel(["SIE"], z_lens=0.5, z_source=2.0, z_source_convention=2.0)
+    point_source = PointSource(
+        ["LENSED_POSITION", "LENSED_POSITION"],
+        lens_model=lens_model,
+        fixed_magnification_list=[True, False],
+        redshift_list=[1.0, 2.0],
+    )
+    data = ImageData(**kwargs_data)
+    model = ImageLinearFit(
+        data,
+        PSF(psf_type="GAUSSIAN", fwhm=0.1, pixel_size=0.05),
+        lens_model_class=lens_model,
+        source_model_class=LightModel(["GAUSSIAN"]),
+        point_source_class=point_source,
+    )
+    kwargs = {
+        "kwargs_lens": [
+            {"theta_E": 1.0, "e1": 0.1, "e2": 0.05, "center_x": 0, "center_y": 0}
+        ],
+        "kwargs_source": [
+            {"amp": 100, "sigma": 0.1, "center_x": 0.05, "center_y": 0.02}
+        ],
+        "kwargs_ps": [
+            {"ra_image": [1.1, -0.8], "dec_image": [0.25, -0.3], "source_amp": 10},
+            {"ra_image": [0.3, -0.5], "dec_image": [1.0, -0.9], "point_amp": [5, 5]},
+        ],
+    }
+    data.update_data(model.image(**kwargs))
+    logL = [model.likelihood_data_given_model(**kwargs)[0] for _ in range(2)]
+    npt.assert_allclose(logL[1], logL[0], rtol=1e-6, atol=1e-6)
+    assert lens_model.z_source == 2.0

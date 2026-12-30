@@ -977,3 +977,15 @@ class TestNumericsProfile(object):
         }
         lens_model = ["BPL"]
         self.assert_differentials(lens_model, kwargs, diff=2e-3, decimal=1)
+
+
+def test_gnfw_ellipse_gauss_dec_precision():
+    # high precision at radii much larger than the smallest Gaussian components
+    lens_model = LensModel(["GNFW_ELLIPSE_GAUSS_DEC"])
+    kwargs = [{"Rs": 10.0, "alpha_Rs": 2.0, "gamma_in": 1.4, "e1": 0.1, "e2": -0.07}]
+    x, y = np.array([1.0, 0.7, -0.2]), np.array([0.1, -0.7, 1.0])
+    npt.assert_allclose(
+        lens_model.hessian(x, y, kwargs),
+        lens_model.hessian(x, y, kwargs, diff=1e-4),
+        atol=1e-6,
+    )

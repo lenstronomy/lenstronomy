@@ -1,6 +1,5 @@
 import numpy as np
 from numpy.linalg import inv
-from lenstronomy.Util.cosmo_util import get_astropy_cosmology
 
 import warnings
 
@@ -114,12 +113,8 @@ class PositionLikelihood(object):
         :return: log likelihood of the optional likelihoods being computed
         """
         logL = 0
-        if update_cosmology and self._lensModel.cosmology_sampling:
-            cosmo = get_astropy_cosmology(
-                cosmology_model=self._lensModel.cosmology_model,
-                param_kwargs=kwargs_special,
-            )
-            self._lensModel.update_cosmology(cosmo)
+        if update_cosmology:
+            self._lensModel.update_distances(kwargs_special)
 
         if self._astrometric_likelihood is True:
             logL_astrometry = self.astrometric_likelihood(

@@ -679,6 +679,90 @@ class TestLensModel(object):
         assert lens_model_new.cosmo.Om0 == 0.3
         assert lens_model_new.cosmo.w0 == -1
 
+    def test_update_distances(self):
+        from astropy.cosmology import FlatLambdaCDM
+
+        kwargs_lens = [{"theta_E": 1, "center_x": 0, "center_y": 0}]
+        kwargs_special = {"H0": 60, "Om0": 0.6}
+
+        def _lens_model(Om0=0.3, H0=70, **kwargs):
+            return LensModel(
+                lens_model_list=["SIS"],
+                z_lens=0.5,
+                z_source=1,
+                z_source_convention=2,
+                cosmo=FlatLambdaCDM(H0=H0, Om0=Om0),
+                **kwargs
+            )
+
+        def _results(lens_model):
+            return [
+                *lens_model.ray_shooting(1.5, 0.2, kwargs_lens),
+                lens_model.arrival_time(1.5, 0.2, kwargs_lens),
+                lens_model.ddt_scaling,
+            ]
+
+        kwargs_multi_plane = {"multi_plane": True, "lens_redshift_list": [0.5]}
+        for kwargs in [{}, kwargs_multi_plane]:
+            initial = _results(_lens_model(**kwargs))
+            expected = _results(_lens_model(**kwargs_special, **kwargs))
+            assert abs(expected[0] - initial[0]) > 1e-3
+
+            lens_model = _lens_model(cosmology_sampling=True, **kwargs)
+            lens_model.update_distances(None)
+            npt.assert_array_equal(_results(lens_model), initial)
+            lens_model.update_distances(kwargs_special)
+            npt.assert_allclose(_results(lens_model), expected, rtol=1e-10)
+            # keeps the last cosmology
+            lens_model.update_distances(None)
+            npt.assert_allclose(_results(lens_model), expected, rtol=1e-10)
+
+            # no effect without cosmology_sampling
+            lens_model = _lens_model(**kwargs)
+            lens_model.update_distances(kwargs_special)
+            npt.assert_array_equal(_results(lens_model), initial)
+
+        # interpolated distances are interpolated again
+        kwargs_interp = {"cosmo_interp": True, **kwargs_multi_plane}
+        lens_model = _lens_model(**kwargs_interp)
+        lens_model.update_cosmology(FlatLambdaCDM(**kwargs_special))
+        expected = _results(_lens_model(**kwargs_special, **kwargs_interp))
+        npt.assert_allclose(_results(lens_model), expected, rtol=1e-10)
+
+    def test_update_cosmology_after_solver(self):
+        """The solver leaves the lens model in the static mode if it finds no candidates
+        for images.
+
+        The parameters it used are not kept for the next cosmology.
+        """
+        from astropy.cosmology import FlatLambdaCDM
+        from lenstronomy.LensModel.Solver.lens_equation_solver import LensEquationSolver
+
+        def _lens_model(cosmo):
+            return LensModel(
+                ["NIE"],
+                lens_redshift_list=[0.5],
+                z_source=1,
+                multi_plane=True,
+                cosmo=cosmo,
+            )
+
+        kwargs_lens = [{"theta_E": 0.3, "e1": 0.1, "e2": 0.0, "s_scale": 0.5}]
+        kwargs_lens_new = [{"theta_E": 1.0, "e1": 0.1, "e2": 0.0, "s_scale": 0.1}]
+        cosmo_new = FlatLambdaCDM(H0=60, Om0=0.6)
+
+        lens_model = _lens_model(FlatLambdaCDM(H0=70, Om0=0.3))
+        x, y = LensEquationSolver(lens_model).image_position_from_source(
+            0, 20, kwargs_lens, min_distance=0.1, search_window=5
+        )
+        assert len(x) == 0
+        lens_model.update_cosmology(cosmo_new)
+        npt.assert_allclose(
+            lens_model.ray_shooting(1.5, 0.2, kwargs_lens_new),
+            _lens_model(cosmo_new).ray_shooting(1.5, 0.2, kwargs_lens_new),
+            rtol=1e-10,
+        )
+
     def test_check_parameters(self):
         lens_model = LensModel(lens_model_list=["SIS"])
         # check_parameters

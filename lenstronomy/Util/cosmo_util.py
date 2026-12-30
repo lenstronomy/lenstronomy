@@ -1,3 +1,5 @@
+from functools import lru_cache
+
 from astropy.cosmology import FlatLambdaCDM
 from astropy.cosmology import LambdaCDM
 from astropy.cosmology import FlatwCDM
@@ -13,6 +15,9 @@ export, __all__ = exporter()
 def get_astropy_cosmology(cosmology_model="FlatLambdaCDM", param_kwargs={}):
     """Return an instance of a astropy.cosmology class.
 
+    The last instances are stored, since creating one takes longer than computing a few
+    distances. The same parameters can thus return the same instance.
+
     :param cosmology_model: string, name of the cosmology model
     :type cosmology_model: str
     :param param_kwargs: keyword arguments of the cosmology class
@@ -25,6 +30,16 @@ def get_astropy_cosmology(cosmology_model="FlatLambdaCDM", param_kwargs={}):
     w0 = param_kwargs.get("w0", -1)
     wa = param_kwargs.get("wa", 0)
 
+    params = (cosmology_model, H0, Om0, Ode0, w0, wa)
+    try:
+        return _stored_cosmology(*params)
+    except TypeError:
+        # parameters that are not hashable, e.g. arrays
+        return _create_cosmology(*params)
+
+
+def _create_cosmology(cosmology_model, H0, Om0, Ode0, w0, wa):
+    """Creates the astropy.cosmology instance for get_astropy_cosmology()."""
     supported_models = [
         "FlatLambdaCDM",
         "LambdaCDM",
@@ -53,3 +68,6 @@ def get_astropy_cosmology(cosmology_model="FlatLambdaCDM", param_kwargs={}):
     cosmo = cosmo_classes[index](**cosmo_kwargs[index])
 
     return cosmo
+
+
+_stored_cosmology = lru_cache(maxsize=8)(_create_cosmology)

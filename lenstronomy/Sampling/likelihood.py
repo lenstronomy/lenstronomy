@@ -8,7 +8,6 @@ from lenstronomy.Sampling.Likelihoods.flux_ratio_likelihood import FluxRatioLike
 from lenstronomy.Sampling.Likelihoods.prior_likelihood import PriorLikelihood
 from lenstronomy.Sampling.Likelihoods.kinematic_2D_likelihood import KinLikelihood
 from lenstronomy.ImSim.image2source_mapping import Image2SourceMapping
-from lenstronomy.Util.cosmo_util import get_astropy_cosmology
 import lenstronomy.Util.class_creator as class_creator
 import numpy as np
 
@@ -406,13 +405,8 @@ class Likelihood(object):
                 print("custom added logL = %s" % logL_cond)
 
         if logL > -(10**18):  # so that custom logL may return -1e18 instead of -inf
-            if self._lens_model_class.cosmology_sampling:
-                # before the image positions are computed and cached
-                cosmo = get_astropy_cosmology(
-                    cosmology_model=self._lens_model_class.cosmology_model,
-                    param_kwargs=kwargs_special,
-                )
-                self._lens_model_class.update_cosmology(cosmo)
+            # before the image positions are computed and cached
+            self._lens_model_class.update_distances(kwargs_special)
 
             logL_prior = self._prior_likelihood.logL(**kwargs_return)
             logL += logL_prior

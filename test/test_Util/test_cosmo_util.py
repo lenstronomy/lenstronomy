@@ -1,6 +1,7 @@
 __author__ = "ajshajib"
 
 from lenstronomy.Util.cosmo_util import get_astropy_cosmology
+import numpy as np
 import numpy.testing as npt
 from astropy.cosmology import w0waCDM
 from astropy.cosmology import Flatw0waCDM
@@ -36,6 +37,23 @@ class TestCosmoUtil(object):
             cosmo.angular_diameter_distance(1).value,
             fiducial_cosmo.angular_diameter_distance(1).value,
             decimal=10,
+        )
+
+        # the same parameters return the same instance
+        kwargs = {"H0": 70, "Om0": 0.3}
+        cosmo = get_astropy_cosmology("FlatLambdaCDM", kwargs)
+        assert get_astropy_cosmology("FlatLambdaCDM", dict(kwargs)) is cosmo
+        assert get_astropy_cosmology("FlatwCDM", kwargs) is not cosmo
+        cosmo_new = get_astropy_cosmology("FlatLambdaCDM", {"H0": 70, "Om0": 0.4})
+        assert cosmo_new.Om0 == 0.4
+
+        # parameters that are not hashable
+        kwargs = {"H0": np.array(70.0), "Om0": np.array(0.3)}
+        npt.assert_equal(
+            get_astropy_cosmology("FlatLambdaCDM", kwargs)
+            .angular_diameter_distance(1)
+            .value,
+            cosmo.angular_diameter_distance(1).value,
         )
 
         with pytest.raises(ValueError):

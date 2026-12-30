@@ -3,6 +3,7 @@ __author__ = "sibirrer"
 import numpy.testing as npt
 import numpy as np
 import pytest
+from astropy.cosmology import FlatLambdaCDM
 
 import lenstronomy.Util.param_util as param_util
 from lenstronomy.LensModel.lens_model import LensModel
@@ -510,6 +511,74 @@ class TestImageModel(object):
         assert x_shift[0] == kwargs_special["delta_x_image"][0]
         assert y_pos[0] == 0
         assert y_shift[0] == kwargs_special["delta_y_image"][0]
+
+
+@pytest.mark.parametrize("multi_plane", [False, True])
+@pytest.mark.parametrize(
+    "z_source, point_source_redshift", [(1.0, None), (1.0, 1.5), (2.0, 1.5)]
+)
+def test_cosmology_sampling(multi_plane, z_source, point_source_redshift):
+    """The image is computed with the cosmology of the sample, not with the initial
+    cosmology or the one of the previous sample."""
+    kwargs_lens = [{"theta_E": 1.0, "center_x": 0, "center_y": 0}]
+    kwargs_source = [{"amp": 100, "sigma": 0.1, "center_x": 0.05, "center_y": 0.02}]
+    kwargs_ps = None
+    if point_source_redshift is not None:
+        kwargs_ps = [{"ra_source": 0.1, "dec_source": 0.05, "point_amp": [5, 5]}]
+
+    def _image_model(cosmo, cosmology_sampling):
+        kwargs_plane = {}
+        if multi_plane:
+            kwargs_plane = {"multi_plane": True, "lens_redshift_list": [0.5]}
+        lens_model = LensModel(
+            ["SIS"],
+            z_lens=0.5,
+            z_source=z_source,
+            z_source_convention=2.0,
+            cosmo=cosmo,
+            cosmology_sampling=cosmology_sampling,
+            **kwargs_plane
+        )
+        point_source = None
+        if point_source_redshift is not None:
+            point_source = PointSource(
+                ["SOURCE_POSITION"],
+                lens_model=lens_model,
+                redshift_list=[point_source_redshift],
+            )
+        data = ImageData(**sim_util.data_configure_simple(60, 0.05, 100, 1.0))
+        return ImageModel(
+            data,
+            PSF("GAUSSIAN", fwhm=0.1, pixel_size=0.05),
+            lens_model_class=lens_model,
+            source_model_class=LightModel(["GAUSSIAN"]),
+            point_source_class=point_source,
+        )
+
+    image_model = _image_model(FlatLambdaCDM(H0=70, Om0=0.3), True)
+    images = []
+    for Om0 in [0.1, 0.6, 0.1]:
+        image_expected = _image_model(FlatLambdaCDM(H0=70, Om0=Om0), False).image(
+            kwargs_lens, kwargs_source, kwargs_ps=kwargs_ps
+        )
+        images.append(
+            image_model.image(
+                kwargs_lens,
+                kwargs_source,
+                kwargs_ps=kwargs_ps,
+                kwargs_special={"H0": 70, "Om0": Om0},
+            )
+        )
+        npt.assert_allclose(
+            images[-1], image_expected, atol=1e-8 * image_expected.max()
+        )
+    assert np.max(np.abs(images[1] - images[0])) > 1e-3 * np.max(images[0])
+
+    # keeps the cosmology without the parameters of a sample
+    npt.assert_array_equal(
+        image_model.image(kwargs_lens, kwargs_source, kwargs_ps=kwargs_ps),
+        images[-1],
+    )
 
 
 if __name__ == "__main__":

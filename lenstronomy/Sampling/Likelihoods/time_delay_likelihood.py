@@ -1,6 +1,5 @@
 import numpy as np
 import lenstronomy.Util.constants as const
-from lenstronomy.Util.cosmo_util import get_astropy_cosmology
 
 __all__ = ["TimeDelayLikelihood"]
 
@@ -136,12 +135,8 @@ class TimeDelayLikelihood(object):
         :return: log likelihood of the model given the time delay data.
         """
         # before the image positions, which depend on the cosmology
-        if update_cosmology and self._lensModel.cosmology_sampling:
-            cosmo = get_astropy_cosmology(
-                cosmology_model=self._lensModel.cosmology_model,
-                param_kwargs=kwargs_cosmo,
-            )
-            self._lensModel.update_cosmology(cosmo)
+        if update_cosmology:
+            self._lensModel.update_distances(kwargs_cosmo)
         x_pos, y_pos = self._pointSource.image_position(
             kwargs_ps=kwargs_ps, kwargs_lens=kwargs_lens, original_position=True
         )

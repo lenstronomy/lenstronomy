@@ -369,6 +369,48 @@ class TestPointSourceFixedMag(object):
         assert bool is False
 
 
+@pytest.mark.parametrize("multi_plane", [False, True])
+def test_linear_response_set_source_redshifts(multi_plane):
+    kwargs_model = {"z_source": 2.0, "z_source_convention": 2.0}
+    if multi_plane:
+        kwargs_model.update({"multi_plane": True, "lens_redshift_list": [0.5]})
+    else:
+        kwargs_model["z_lens"] = 0.5
+    lens_model = LensModel(["SIS"], **kwargs_model)
+    kwargs_lens = [{"theta_E": 1.0, "center_x": 0, "center_y": 0}]
+    point_source = PointSource(
+        ["SOURCE_POSITION", "SOURCE_POSITION"],
+        lens_model=lens_model,
+        fixed_magnification_list=[True, True],
+        redshift_list=[1.0, 2.0],
+    )
+    # with a source amplitude of one, the image amplitudes are the magnifications
+    kwargs_ps = [
+        {"source_amp": 1, "ra_source": 0.1, "dec_source": 0},
+        {"source_amp": 1, "ra_source": 0.1, "dec_source": 0},
+    ]
+    amp = point_source.linear_response_set(kwargs_ps, kwargs_lens)[2]
+    amp_image = point_source.image_amplitude(kwargs_ps, kwargs_lens)
+    for i in range(2):
+        npt.assert_allclose(amp[i], amp_image[i], rtol=1e-6)
+
+    # the redshift of the lens model stays the same
+    lens_model.change_source_redshift(2.0)
+    point_source = PointSource(
+        ["LENSED_POSITION"],
+        lens_model=lens_model,
+        fixed_magnification_list=[True],
+        redshift_list=[1.0],
+    )
+    kwargs_ps = [{"source_amp": 1, "ra_image": [1.2], "dec_image": [0.3]}]
+    beta = lens_model.ray_shooting(0.5, 0.8, kwargs_lens)
+    amp = point_source.linear_response_set(kwargs_ps, kwargs_lens)[2]
+    assert lens_model.z_source == 2.0
+    npt.assert_allclose(lens_model.ray_shooting(0.5, 0.8, kwargs_lens), beta)
+    amp_image = point_source.image_amplitude(kwargs_ps, kwargs_lens)
+    npt.assert_allclose(amp[0], amp_image[0], rtol=1e-6)
+
+
 class TestRaise(unittest.TestCase):
     def test_raise(self):
         with self.assertRaises(ValueError):

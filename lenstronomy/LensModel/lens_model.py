@@ -676,14 +676,17 @@ class LensModel(object):
 
     def update_distances(self, kwargs_special):
         """Updates all distances to the ones of a sampled cosmology, in single-plane and
-        in multi-plane mode. This has no effect without cosmology_sampling. Sampled
-        distance ratios also depend on the source planes and are set by
-        Image2SourceMapping().
+        in multi-plane mode. This has no effect without cosmology_sampling, or with
+        decouple_multi_plane. Sampled distance ratios also depend on the source planes
+        and are set by Image2SourceMapping().
 
         :param kwargs_special: keyword arguments that include the cosmological
             parameters of the sample. None keeps the current cosmology.
         :return: None
         """
+        if self.multi_plane is True and self._decouple_multi_plane:
+            # the interpolated positions [Mpc] are only valid for the initial cosmology
+            return
         if self.cosmology_sampling and kwargs_special is not None:
             cosmo = get_astropy_cosmology(self.cosmology_model, kwargs_special)
             self.update_cosmology(cosmo)
@@ -718,6 +721,8 @@ class LensModel(object):
                     self.lens_model = MultiPlane(**kwargs_lens_class)
                 else:
                     self.lens_model.set_background_cosmo(cosmo)
+                    # no parameters of a previous model are kept, as in a new instance
+                    self.lens_model.set_dynamic()
         else:
             if self.z_lens is not None and self.z_source is not None:
                 alpha_scaling = self._lensCosmo.beta_double_source_plane(

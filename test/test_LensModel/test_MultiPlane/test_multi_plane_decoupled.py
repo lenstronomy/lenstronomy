@@ -3,6 +3,7 @@ __author__ = "dangilman"
 import copy
 
 import numpy.testing as npt
+from lenstronomy.ImSim.image2source_mapping import Image2SourceMapping
 from lenstronomy.LensModel.lens_model import LensModel
 from lenstronomy.LensModel.Util.decouple_multi_plane_util import (
     setup_lens_model,
@@ -11,6 +12,7 @@ from lenstronomy.LensModel.Util.decouple_multi_plane_util import (
     setup_raytracing_lensmodels,
     decoupled_multiplane_class_setup,
 )
+from lenstronomy.LightModel.light_model import LightModel
 from copy import deepcopy
 import numpy as np
 import pytest
@@ -674,6 +676,29 @@ class TestMultiPlaneDecoupled(object):
             1, 1, kwargs=self.kwargs_lens_free
         )
         npt.assert_almost_equal(alpha_x, alpha_x_new, decimal=5)
+
+    def test_cosmology_sampling(self):
+        """The interpolated positions are only valid for the initial cosmology, which is
+        thus kept."""
+        lens_model = LensModel(
+            **{**self.kwargs_multiplane_model_grid, "cosmology_sampling": True}
+        )
+        x, y = np.array(self.x_image), np.array(self.y_image)
+        beta = lens_model.ray_shooting(x, y, self.kwargs_lens_free)
+        beta_true = self.lens_model_true.ray_shooting(x, y, self.kwargs_lens_true)
+        npt.assert_allclose(beta, beta_true, atol=1e-2)
+
+        # the angles do not depend on H0
+        kwargs_special = {"H0": 50, "Om0": self.cosmo.Om0}
+        lens_model.update_distances(kwargs_special)
+        beta_new = lens_model.ray_shooting(x, y, self.kwargs_lens_free)
+        npt.assert_array_equal(beta_new, beta)
+
+        mapping = Image2SourceMapping(lens_model, LightModel(["GAUSSIAN"]))
+        beta_new = mapping.image2source(
+            x, y, self.kwargs_lens_free, 0, kwargs_special=kwargs_special
+        )
+        npt.assert_array_equal(beta_new, beta)
 
 
 if __name__ == "__main__":

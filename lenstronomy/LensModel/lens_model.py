@@ -109,6 +109,8 @@ class LensModel(object):
         self.cosmo = cosmo
         self.cosmology_sampling = cosmology_sampling
         self.cosmology_model = cosmology_model
+        # stores the results of _redshift_scaling() for each source redshift
+        self._redshift_scaling_cache = {}
 
         # Are there line-of-sight corrections?
         permitted_los_models = ["LOS", "LOS_MINIMAL"]
@@ -638,21 +640,40 @@ class LensModel(object):
                 raise NotImplementedError(
                     "SinglePlaneLOS lens model does not support change in redshift"
                 )
-            alpha_scaling = self._lensCosmo.beta_double_source_plane(
-                z_lens=self.z_lens,
-                z_source_1=z_source,
-                z_source_2=self._z_source_convention,
-            )
+            _, alpha_scaling, _ = self._redshift_scaling(z_source)
             self.lens_model.change_redshift_scaling(alpha_scaling)
 
         if self.z_lens is not None:
-            self._lensCosmo = LensCosmo(self.z_lens, z_source, cosmo=self.cosmo)
-            if self._z_source_convention is not None:
-                ddt_scaling = self._lensCosmo.background.ddt_scaling(
-                    self.z_lens, self._z_source_convention, z_source
-                )
-                self._ddt_scaling = ddt_scaling
+            self._lensCosmo, _, self._ddt_scaling = self._redshift_scaling(z_source)
         self.z_source = z_source
+
+    def _redshift_scaling(self, z_source):
+        """Quantities that depend on the source redshift.
+
+        They are stored, and used again as long as the cosmology is the same instance.
+
+        :param z_source: source redshift
+        :return: LensCosmo instance, scaling of the deflection angles (None in multi-
+            plane mode) and scaling of the time-delay distance, both relative to
+            z_source_convention
+        """
+        cache, key = self._redshift_scaling_cache, float(z_source)
+        if key not in cache or cache[key][0] is not self.cosmo:
+            lens_cosmo = LensCosmo(self.z_lens, z_source, cosmo=self.cosmo)
+            alpha_scaling = None
+            if self.multi_plane is not True:
+                alpha_scaling = lens_cosmo.beta_double_source_plane(
+                    z_lens=self.z_lens,
+                    z_source_1=z_source,
+                    z_source_2=self._z_source_convention,
+                )
+            ddt_scaling = lens_cosmo.background.ddt_scaling(
+                self.z_lens, self._z_source_convention, z_source
+            )
+            if len(cache) >= 100:
+                cache.clear()
+            cache[key] = self.cosmo, (lens_cosmo, alpha_scaling, ddt_scaling)
+        return cache[key][1]
 
     @contextmanager
     def temporary_source_redshift(self, z_source):

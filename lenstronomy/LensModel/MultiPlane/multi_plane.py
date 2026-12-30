@@ -146,6 +146,8 @@ class MultiPlane(object):
         self._z_source = z_source
         # distances for each source redshift, only set when distance ratios are sampled
         self.source_distances = None
+        # stores the distances to each source redshift for the background cosmology
+        self._source_distances_cache = {}
         self._set_source_distances(z_source)
         self._observed_convention_index = observed_convention_index
         if observed_convention_index is None:
@@ -238,13 +240,24 @@ class MultiPlane(object):
             ]
             return
         self._z_source = z_source
-        (
-            self._T_ij_start,
-            self._T_ij_stop,
-        ) = self._multi_plane_base.transverse_distance_start_stop(
-            z_start=0, z_stop=z_source, include_z_start=False
-        )
-        self._T_z_source = self._multi_plane_base._cosmo_bkg.T_xy(0, z_source)
+        background = self._multi_plane_base._cosmo_bkg
+        cache, key = self._source_distances_cache, float(z_source)
+        # the distances are used again as long as the cosmology is the same instance
+        if (
+            key not in cache
+            or cache[key][0] is not background.cosmo
+            or self.kwargs_class["cosmo_interp"]
+        ):
+            T_ij_start, T_ij_stop = (
+                self._multi_plane_base.transverse_distance_start_stop(
+                    z_start=0, z_stop=z_source, include_z_start=False
+                )
+            )
+            T_z_source = background.T_xy(0, z_source)
+            if len(cache) >= 100:
+                cache.clear()
+            cache[key] = background.cosmo, (T_ij_start, T_ij_stop, T_z_source)
+        self._T_ij_start, self._T_ij_stop, self._T_z_source = cache[key][1]
 
     def set_background_cosmo(self, cosmo):
         """Set the background cosmology.

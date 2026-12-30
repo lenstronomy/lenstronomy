@@ -7,6 +7,7 @@ from lenstronomy.ImSim.image2source_mapping import Image2SourceMapping
 from lenstronomy.LensModel.lens_model import LensModel
 from lenstronomy.LensModel.Solver.lens_equation_solver import LensEquationSolver
 from lenstronomy.LightModel.light_model import LightModel
+from lenstronomy.PointSource.point_source import PointSource
 from lenstronomy.Sampling.likelihood import Likelihood
 from lenstronomy.Sampling.parameters import Param
 
@@ -189,3 +190,78 @@ def test_planes_without_source_redshift_list():
     }
     names = Param(kwargs_model).num_param()[1]
     assert names[-2:] == ["factor_beta_1_2", "factor_beta_2_3"]
+
+
+@pytest.mark.parametrize(
+    "kwargs_sampling, kwargs_special",
+    [
+        (
+            {"distance_ratio_sampling": True},
+            {"factor_beta_1_2": 0.8, "factor_beta_2_3": 1.15},
+        ),
+        ({"cosmology_sampling": True}, {"H0": 70, "Om0": 0.6}),
+    ],
+)
+def test_point_source_redshift(kwargs_sampling, kwargs_special):
+    """A point source in front of the last source plane is solved with the sampled
+    distances, in the first and in later evaluations."""
+    kwargs_lens = [
+        {"theta_E": 1.0, "e1": 0.1, "e2": 0.05, "center_x": 0, "center_y": 0},
+        {"theta_E": 0.2, "center_x": 1.2, "center_y": 0.8},
+    ]
+
+    def _models():
+        lens_model = LensModel(
+            ["SIE", "SIS"],
+            multi_plane=True,
+            lens_redshift_list=[0.5, 1.0],
+            z_source=2.0,
+            cosmo=FlatLambdaCDM(H0=70, Om0=0.3),
+            **kwargs_sampling
+        )
+        light_model = LightModel(["GAUSSIAN"] * 2, source_redshift_list=[1.5, 2.0])
+        return lens_model, Image2SourceMapping(lens_model, light_model)
+
+    lens_model, mapping = _models()
+    point_source = PointSource(
+        ["SOURCE_POSITION"], lens_model=lens_model, redshift_list=[1.5]
+    )
+    # maps to the planes of the extended sources
+    _, mapping_expected = _models()
+    kwargs_ps = [{"ra_source": 0.103, "dec_source": 0.047}]
+    for _ in range(2):
+        mapping.update_distances(kwargs_special)
+        x_image, y_image = point_source.image_position(kwargs_ps, kwargs_lens)
+        assert len(x_image[0]) == 4
+        beta_x, beta_y = mapping_expected.image2source(
+            x_image[0], y_image[0], kwargs_lens, 0, kwargs_special
+        )
+        npt.assert_allclose(beta_x, 0.103, atol=1e-6)
+        npt.assert_allclose(beta_y, 0.047, atol=1e-6)
+        # the lens model keeps the sampled distances for the sources at z_source
+        npt.assert_allclose(
+            lens_model.ray_shooting(1.0, 0.5, kwargs_lens),
+            mapping_expected.image2source(1.0, 0.5, kwargs_lens, 1, kwargs_special),
+            rtol=1e-8,
+        )
+
+
+def test_unknown_source_redshift_raise():
+    """The sampled distance ratios only define the distances to the planes of the
+    model."""
+    lens_model = LensModel(
+        ["SIS", "SIS"],
+        multi_plane=True,
+        lens_redshift_list=[0.5, 1.0],
+        z_source=2.0,
+        cosmo=FlatLambdaCDM(H0=70, Om0=0.3),
+        distance_ratio_sampling=True,
+    )
+    light_model = LightModel(["GAUSSIAN"] * 2, source_redshift_list=[1.5, 2.0])
+    mapping = Image2SourceMapping(lens_model, light_model)
+    mapping.update_distances({"factor_beta_1_2": 0.8, "factor_beta_2_3": 1.15})
+
+    lens_model.change_source_redshift(1.5)
+    with pytest.raises(ValueError, match="z_source=1.7 is not one of the planes"):
+        lens_model.change_source_redshift(1.7)
+    assert lens_model.z_source == 1.5

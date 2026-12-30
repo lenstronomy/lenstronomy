@@ -128,9 +128,11 @@ class TDCosmography(KinematicsAPI):
         )
         ra_pos = ra_pos[0]
         dec_pos = dec_pos[0]
-        ra_source, dec_source = self.LensModel.ray_shooting(
-            ra_pos, dec_pos, kwargs_lens
-        )
+        z_source = self.PointSource._redshift_list[0]
+        with self.LensModel.temporary_source_redshift(z_source):
+            ra_source, dec_source = self.LensModel.ray_shooting(
+                ra_pos, dec_pos, kwargs_lens
+            )
         sigma_source = np.sqrt(np.var(ra_source) + np.var(dec_source))
         if sigma_source > 0.001:
             Warning(
@@ -140,9 +142,10 @@ class TDCosmography(KinematicsAPI):
             )
         ra_source = np.mean(ra_source)
         dec_source = np.mean(dec_source)
-        fermat_pot = self.LensModel.fermat_potential(
-            ra_pos, dec_pos, kwargs_lens, ra_source, dec_source
-        )
+        with self.LensModel.temporary_source_redshift(z_source):
+            fermat_pot = self.LensModel.fermat_potential(
+                ra_pos, dec_pos, kwargs_lens, ra_source, dec_source
+            )
         return fermat_pot
 
     def velocity_dispersion_dimension_less(

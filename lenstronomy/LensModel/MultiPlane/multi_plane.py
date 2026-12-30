@@ -144,6 +144,8 @@ class MultiPlane(object):
             use_jax=use_jax,
         )
         self._z_source = z_source
+        # distances for each source redshift, only set when distance ratios are sampled
+        self.source_distances = None
         self._set_source_distances(z_source)
         self._observed_convention_index = observed_convention_index
         if observed_convention_index is None:
@@ -166,6 +168,7 @@ class MultiPlane(object):
             pass
         else:
             self._set_source_distances(z_source)
+            self.kwargs_class = {**self.kwargs_class, "z_source": z_source}
 
     @property
     def multi_plane_base(self):
@@ -223,6 +226,17 @@ class MultiPlane(object):
         :param z_source: float, source redshift
         :return: self variables
         """
+        if self.source_distances is not None:
+            if z_source not in self.source_distances:
+                raise ValueError(
+                    "z_source=%s is not one of the planes of the sampled distance ratios!"
+                    % z_source
+                )
+            self._z_source = z_source
+            self._T_ij_start, self._T_ij_stop, self._T_z_source = self.source_distances[
+                z_source
+            ]
+            return
         self._z_source = z_source
         (
             self._T_ij_start,
@@ -239,6 +253,7 @@ class MultiPlane(object):
         :return: None
         """
         self._multi_plane_base.set_background_cosmo(cosmo)
+        self.source_distances = None
         self._set_source_distances(self._z_source)
 
     def observed2flat_convention(self, kwargs_lens):

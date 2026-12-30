@@ -3,11 +3,19 @@ __author__ = "sibirrer"
 import pytest
 import numpy as np
 import numpy.testing as npt
+from astropy.cosmology import FlatLambdaCDM
 from scipy.stats import multivariate_normal
 import lenstronomy.Util.simulation_util as sim_util
 import lenstronomy.Util.class_creator as class_creator
 from lenstronomy.ImSim.image_model import ImageModel
+from lenstronomy.Cosmo.lens_cosmo import LensCosmo
+from lenstronomy.LensModel.lens_model import LensModel
+from lenstronomy.LensModel.Solver.lens_equation_solver import LensEquationSolver
+from lenstronomy.PointSource.point_source import PointSource
 from lenstronomy.Sampling.likelihood import Likelihood
+from lenstronomy.Sampling.Likelihoods.flux_ratio_likelihood import FluxRatioLikelihood
+from lenstronomy.Sampling.Likelihoods.position_likelihood import PositionLikelihood
+from lenstronomy.Sampling.Likelihoods.time_delay_likelihood import TimeDelayLikelihood
 from lenstronomy.Sampling.parameters import Param
 from lenstronomy.Data.imaging_data import ImageData
 from lenstronomy.Data.psf import PSF
@@ -714,6 +722,67 @@ class TestLikelihood(object):
         }
         log_l = likelihood.log_likelihood(kwargs_return=kwargs_truth, verbose=True)
         npt.assert_almost_equal(log_l, 0, decimal=5)
+
+
+@pytest.mark.parametrize("multi_plane", [False, True])
+@pytest.mark.parametrize("redshift_list", [[1.0, None], [None, 1.0]])
+def test_lens_model_redshift_unchanged(multi_plane, redshift_list):
+    """The likelihoods leave the source redshift of the lens model as it is, which is
+    the redshift of the point sources without a redshift."""
+    kwargs_model = {
+        "lens_model_list": ["SIE"],
+        "z_lens": 0.5,
+        "z_source_convention": 2.0,
+        "cosmo": FlatLambdaCDM(H0=70, Om0=0.3),
+    }
+    if multi_plane:
+        kwargs_model.update({"multi_plane": True, "lens_redshift_list": [0.5]})
+    kwargs_lens = [
+        {"theta_E": 1.0, "e1": 0.1, "e2": 0.05, "center_x": 0, "center_y": 0}
+    ]
+
+    # data for the true model, from a separate lens model for each source
+    kwargs_ps, delays, flux_ratios = [], [], []
+    for z_source in redshift_list:
+        lens_model = LensModel(z_source=z_source or 2.0, **kwargs_model)
+        x, y = LensEquationSolver(lens_model).image_position_from_source(
+            0.103, 0.047, kwargs_lens
+        )
+        assert len(x) >= 2
+        kwargs_ps.append({"ra_image": x, "dec_image": y})
+        arrival_time = lens_model.arrival_time(x, y, kwargs_lens)
+        delays.append(arrival_time[1:] - arrival_time[0])
+        mag = np.abs(lens_model.magnification(x, y, kwargs_lens))
+        flux_ratios.append(mag[1:] / mag[0])
+
+    lens_model = LensModel(z_source=2.0, **kwargs_model)
+    point_source = PointSource(
+        ["LENSED_POSITION"] * 2, lens_model=lens_model, redshift_list=redshift_list
+    )
+    time_delay = TimeDelayLikelihood(
+        delays, [np.ones(len(d)) for d in delays], lens_model, point_source
+    )
+    flux_ratio = FluxRatioLikelihood(
+        lens_model,
+        flux_ratios,
+        [0.1 * np.ones(len(f)) for f in flux_ratios],
+        num_point_sources=2,
+        point_source_redshift_list=redshift_list,
+    )
+    position = PositionLikelihood(
+        point_source, source_position_likelihood=True, source_position_sigma=0.001
+    )
+    D_dt = LensCosmo(z_lens=0.5, z_source=2.0, cosmo=kwargs_model["cosmo"]).ddt
+    x_list = [kwargs["ra_image"] for kwargs in kwargs_ps]
+    y_list = [kwargs["dec_image"] for kwargs in kwargs_ps]
+    for _ in range(2):
+        logL_list = [
+            time_delay.logL(kwargs_lens, kwargs_ps, {"D_dt": D_dt}),
+            flux_ratio.logL(x_list, y_list, kwargs_lens, {}),
+            position.logL(kwargs_lens, kwargs_ps, {}),
+        ]
+        npt.assert_allclose(logL_list, 0, atol=1e-3)
+        assert lens_model.z_source == 2.0
 
 
 if __name__ == "__main__":

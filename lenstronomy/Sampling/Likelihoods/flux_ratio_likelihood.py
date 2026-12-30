@@ -76,25 +76,27 @@ class FluxRatioLikelihood(object):
         for k in range(len(ra_image_list)):
             if self._flux_ratio_measurement_bool[k] is True:
                 x_pos, y_pos = ra_image_list[k], dec_image_list[k]
-                self._lens_model_class.change_source_redshift(
-                    z_source=self._point_source_redshift_list[k]
-                )
-                if self._source_type == "INF":
-                    mag = np.abs(
-                        self._lens_model_class.magnification(x_pos, y_pos, kwargs_lens)
-                    )
-                else:
-                    source_sigma = kwargs_special["source_size"]
-                    mag = self._lens_model_extensions.magnification_finite(
-                        x_pos,
-                        y_pos,
-                        kwargs_lens,
-                        source_sigma=source_sigma,
-                        window_size=self._window_size,
-                        grid_number=self._gird_number,
-                        polar_grid=self._polar_grid,
-                        aspect_ratio=self._aspect_ratio,
-                    )
+                with self._lens_model_class.temporary_source_redshift(
+                    self._point_source_redshift_list[k]
+                ):
+                    if self._source_type == "INF":
+                        mag = np.abs(
+                            self._lens_model_class.magnification(
+                                x_pos, y_pos, kwargs_lens
+                            )
+                        )
+                    else:
+                        source_sigma = kwargs_special["source_size"]
+                        mag = self._lens_model_extensions.magnification_finite(
+                            x_pos,
+                            y_pos,
+                            kwargs_lens,
+                            source_sigma=source_sigma,
+                            window_size=self._window_size,
+                            grid_number=self._gird_number,
+                            polar_grid=self._polar_grid,
+                            aspect_ratio=self._aspect_ratio,
+                        )
                 if len(mag) - 1 != len(self._flux_ratios[k]):
                     return -(10**15)
                 mag_ratio = mag[1:] / mag[0]

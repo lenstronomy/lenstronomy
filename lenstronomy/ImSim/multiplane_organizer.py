@@ -219,6 +219,11 @@ class MultiPlaneOrganizer(object):
         lens_model.lens_model.T_ij_start = T_ij_start
         lens_model.lens_model.T_ij_stop = T_ij_stop
         lens_model.lens_model.T_z_source = self._T(chi_list, 0, z_source)
+        # for point sources at the redshift of another plane
+        lens_model.lens_model.source_distances = {
+            z: (*self._start_stop(chi_list, 0, z), self._T(chi_list, 0, z))
+            for z in self._sorted_joint_unique_redshift_list[1:]
+        }
 
     def update_source_mapping_T_lists(self, source_mapping_class, kwargs_special):
         """Updates the source mapping class's `T_ij_start_list`, `T_ij_end_list` and

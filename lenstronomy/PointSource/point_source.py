@@ -428,18 +428,12 @@ class PointSource(object):
                     if with_amp:
                         mag = self.image_amplitude(kwargs_ps, kwargs_lens, k=i)[0]
                     else:
-                        # the lens model is shared with the extended sources, so the
-                        # redshift is only changed for this point source
-                        z_source = self._lens_model.z_source
-                        try:
-                            self._lens_model.change_source_redshift(
-                                self._redshift_list[i]
-                            )
+                        with self._lens_model.temporary_source_redshift(
+                            self._redshift_list[i]
+                        ):
                             mag = self._lens_model.magnification(
                                 x_pos, y_pos, kwargs_lens
                             )
-                        finally:
-                            self._lens_model.change_source_redshift(z_source)
                         mag = np.abs(mag)
                     amp.append(list(mag))
                 else:
@@ -514,10 +508,10 @@ class PointSource(object):
             if model in ["LENSED_POSITION", "SOURCE_POSITION"]:
                 x_pos = x_image_list[i]
                 y_pos = y_image_list[i]
-                # TODO: ray-trace to specific source redshift
-                x_source, y_source = self._lens_model.ray_shooting(
-                    x_pos, y_pos, kwargs_lens
-                )
+                with self._lens_model.temporary_source_redshift(self._redshift_list[i]):
+                    x_source, y_source = self._lens_model.ray_shooting(
+                        x_pos, y_pos, kwargs_lens
+                    )
                 dist = np.sqrt(
                     (x_source - x_source[0]) ** 2 + (y_source - y_source[0]) ** 2
                 )

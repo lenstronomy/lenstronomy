@@ -72,7 +72,18 @@ class PriorLikelihood(object):
             self._prior_source_kde,
             self._prior_lens_light_kde,
             self._prior_ps_kde,
-        ) = (prior_lens_kde, prior_source_kde, prior_lens_light_kde, prior_ps_kde)
+            self._prior_extinction_kde,
+        ) = (
+            prior_lens_kde,
+            prior_source_kde,
+            prior_lens_light_kde,
+            prior_ps_kde,
+            prior_extinction_kde,
+        )
+        # the special parameters are a single dictionary: use index 0
+        self._prior_special_kde = None
+        if prior_special_kde is not None:
+            self._prior_special_kde = [[0, *prior] for prior in prior_special_kde]
         (
             self._prior_lens_lognormal,
             self._prior_source_lognormal,
@@ -93,7 +104,8 @@ class PriorLikelihood(object):
         self._kde_source_list = self._init_kde(prior_source_kde)
         self._kde_lens_light_list = self._init_kde(prior_lens_light_kde)
         self._kde_ps_list = self._init_kde(prior_ps_kde)
-        self._kde_lens_light_list = self._init_kde(prior_lens_light_kde)
+        self._kde_special_list = self._init_kde(self._prior_special_kde)
+        self._kde_extinction_list = self._init_kde(prior_extinction_kde)
 
     @staticmethod
     def _init_kde(prior_list_kde):
@@ -160,6 +172,12 @@ class PriorLikelihood(object):
             kwargs_lens_light, self._prior_lens_light_kde, self._kde_lens_light_list
         )
         logL += self._prior_kde_list(kwargs_ps, self._prior_ps_kde, self._kde_ps_list)
+        logL += self._prior_kde_list(
+            [kwargs_special], self._prior_special_kde, self._kde_special_list
+        )
+        logL += self._prior_kde_list(
+            kwargs_extinction, self._prior_extinction_kde, self._kde_extinction_list
+        )
         return logL
 
     @staticmethod

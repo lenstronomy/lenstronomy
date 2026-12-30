@@ -4,7 +4,9 @@ import pytest
 import unittest
 
 from lenstronomy.LensModel.lens_model import LensModel
+from lenstronomy.LightModel.light_model import LightModel
 from lenstronomy.Analysis.lens_profile import LensProfileAnalysis
+from lenstronomy.Analysis.light_profile import LightProfileAnalysis
 from lenstronomy.LensModel.Profiles.multi_gaussian import MultiGaussian
 import lenstronomy.Util.param_util as param_util
 
@@ -375,6 +377,47 @@ class TestRaise(unittest.TestCase):
     def test_raise(self):
         with self.assertRaises(ValueError):
             raise ValueError()
+
+
+def test_azimuthal_average_does_not_depend_on_orientation():
+    r_list = [0.5, 1.0, 3.0]
+    phi = np.linspace(0, 2 * np.pi, 1000, endpoint=False)
+    xis, slopes = [], []
+    for angle in [0, 0.4, np.pi / 2]:
+        e1, e2 = param_util.phi_q2_ellipticity(angle, 0.7)
+        kwargs = {"e1": e1, "e2": e2, "center_x": 0.1, "center_y": 0}
+        lens_model = LensModel(["SIE"])
+        kwargs_lens = [{"theta_E": 1.0, **kwargs}]
+        light_model = LightModel(["SERSIC_ELLIPSE"])
+        kwargs_light = [{"amp": 1, "R_sersic": 1, "n_sersic": 4, **kwargs}]
+        x = np.outer(r_list, np.cos(phi)) + 0.1
+        y = np.outer(r_list, np.sin(phi))
+        kappa = np.mean(lens_model.kappa(x, y, kwargs_lens), axis=1)
+        light = np.mean(light_model.surface_brightness(x, y, kwargs_light), axis=1)
+
+        lens_analysis = LensProfileAnalysis(lens_model)
+        kappa_r = lens_analysis.radial_lens_profile(r_list, kwargs_lens)
+        npt.assert_allclose(kappa_r, kappa, rtol=1e-3)
+        theta_E = lens_analysis.effective_einstein_radius(kwargs_lens)
+        npt.assert_allclose(theta_E, 2 * kappa[1], rtol=1e-3)
+        light_r = LightProfileAnalysis(light_model).radial_light_profile(
+            r_list, kwargs_light
+        )
+        npt.assert_allclose(light_r, light, rtol=1e-3)
+        epl_analysis = LensProfileAnalysis(LensModel(["EPL"]))
+        xis.append(
+            epl_analysis.mst_invariant_differential(
+                [{"theta_E": 1.0, "gamma": 2.1, **kwargs}], radius=1.0
+            )
+        )
+        comp_analysis = LensProfileAnalysis(LensModel(["SIE", "GAUSSIAN"]))
+        comp_kwargs = [
+            {"theta_E": 1.0, **kwargs},
+            {"amp": 1.0, "sigma": 1.0, "center_x": 0.1, "center_y": 0},
+        ]
+        slopes.append(comp_analysis.profile_slope(comp_kwargs, 1.0))
+    npt.assert_allclose(xis, xis[0], rtol=1e-3)
+    npt.assert_allclose(slopes, slopes[0], rtol=1e-3)
 
 
 if __name__ == "__main__":

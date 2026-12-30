@@ -123,7 +123,7 @@ class LightProfileAnalysis(object):
         )
         f_list = []
         for r in r_list:
-            x, y = util.points_on_circle(r, num_points=20)
+            x, y = util.points_on_circle(r, num_points=20, connect_ends=False)
             f_r = self._light_model.surface_brightness(
                 x + center_x, y + center_y, kwargs_list=kwargs_light, k=model_bool_list
             )

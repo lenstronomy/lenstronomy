@@ -521,6 +521,94 @@ class TestLensModel(object):
                 rtol=1e-8,
             )
 
+    def _models_and_kwargs(self, multi_plane):
+        """Function that creates a lens model for a cosmology, and its parameters."""
+        kwargs_model = {
+            "lens_model_list": ["SIS", "SIS"],
+            "z_lens": 0.5,
+            "z_source": 2.0,
+            "z_source_convention": 2.0,
+        }
+        if multi_plane:
+            kwargs_model.update({"multi_plane": True, "lens_redshift_list": [0.5, 1.0]})
+        kwargs_lens = [
+            {"theta_E": 1.0, "center_x": 0, "center_y": 0},
+            {"theta_E": 0.3, "center_x": 0.4, "center_y": 0.3},
+        ]
+        return lambda cosmo: LensModel(cosmo=cosmo, **kwargs_model), kwargs_lens
+
+    @pytest.mark.parametrize("multi_plane", [False, True])
+    def test_stored_distances_cosmology(self, multi_plane):
+        """The distances to a source redshift are not used for another cosmology."""
+        from astropy.cosmology import FlatLambdaCDM
+
+        make_model, kwargs_lens = self._models_and_kwargs(multi_plane)
+        cosmo_a, cosmo_b = FlatLambdaCDM(70, Om0=0.3), FlatLambdaCDM(75, Om0=0.6)
+
+        def _set_background_cosmo(lens_model, cosmo):
+            lens_model.cosmo = cosmo
+            lens_model.lens_model.set_background_cosmo(cosmo)
+
+        updates = [LensModel.update_cosmology]
+        if multi_plane:
+            # keeps the MultiPlane instance
+            updates.append(_set_background_cosmo)
+        for update in updates:
+            lens_model = make_model(cosmo_a)
+            for cosmo in [cosmo_a, cosmo_b, cosmo_a]:
+                update(lens_model, cosmo)
+                for z_source in [1.5, 1.2, 1.5]:
+                    expected = make_model(cosmo)
+                    expected.change_source_redshift(z_source)
+                    with lens_model.temporary_source_redshift(z_source):
+                        npt.assert_array_equal(
+                            lens_model.ray_shooting(1.5, 0.2, kwargs_lens),
+                            expected.ray_shooting(1.5, 0.2, kwargs_lens),
+                        )
+                        assert lens_model.arrival_time(
+                            1.5, 0.2, kwargs_lens
+                        ) == expected.arrival_time(1.5, 0.2, kwargs_lens)
+                        assert lens_model.ddt_scaling == expected.ddt_scaling
+                npt.assert_array_equal(
+                    lens_model.ray_shooting(1.5, 0.2, kwargs_lens),
+                    make_model(cosmo).ray_shooting(1.5, 0.2, kwargs_lens),
+                )
+
+    @pytest.mark.parametrize("multi_plane", [False, True])
+    def test_stored_distances(self, multi_plane, monkeypatch):
+        """The distances to a source redshift are only computed once."""
+        from astropy.cosmology import FlatLambdaCDM
+
+        make_model, kwargs_lens = self._models_and_kwargs(multi_plane)
+        cosmo = FlatLambdaCDM(70, Om0=0.3)
+        lens_model = make_model(cosmo)
+
+        calls = []
+        distance = FlatLambdaCDM.angular_diameter_distance
+
+        def _count(self, *args):
+            calls.append(args)
+            return distance(self, *args)
+
+        monkeypatch.setattr(FlatLambdaCDM, "angular_diameter_distance", _count)
+        for i in range(3):
+            with lens_model.temporary_source_redshift(1.5):
+                beta = lens_model.ray_shooting(1.5, 0.2, kwargs_lens)
+            if i == 0:
+                assert len(calls) > 0
+                calls.clear()
+        assert len(calls) == 0
+
+        # the number of stored redshifts is limited
+        for z_source in np.linspace(1.1, 1.9, 120):
+            with lens_model.temporary_source_redshift(z_source):
+                pass
+        assert len(lens_model._stored_source_scalings) <= 100
+        if multi_plane:
+            assert len(lens_model.lens_model._stored_source_distances) <= 100
+        with lens_model.temporary_source_redshift(1.5):
+            npt.assert_array_equal(lens_model.ray_shooting(1.5, 0.2, kwargs_lens), beta)
+
     def test_update_cosmology(self):
         from astropy.cosmology import FlatwCDM
 

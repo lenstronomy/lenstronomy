@@ -146,6 +146,10 @@ class MultiPlane(object):
         self._z_source = z_source
         # distances for each source redshift, only set when distance ratios are sampled
         self.source_distances = None
+        # {source redshift: (cosmology instance, distances for this cosmology)},
+        # filled and used by _background_source_distances()
+        self._stored_source_distances = {}
+        self._max_stored_redshifts = 100
         self._set_source_distances(z_source)
         self._observed_convention_index = observed_convention_index
         if observed_convention_index is None:
@@ -220,8 +224,8 @@ class MultiPlane(object):
         self._multi_plane_base.model_info()
 
     def _set_source_distances(self, z_source):
-        """Compute the relevant angular diameter distances to a specific source
-        redshift.
+        """Set the distances to a specific source redshift, either from the sampled
+        distance ratios or from the background cosmology.
 
         :param z_source: float, source redshift
         :return: self variables
@@ -238,13 +242,53 @@ class MultiPlane(object):
             ]
             return
         self._z_source = z_source
-        (
-            self._T_ij_start,
-            self._T_ij_stop,
-        ) = self._multi_plane_base.transverse_distance_start_stop(
+        self._T_ij_start, self._T_ij_stop, self._T_z_source = (
+            self._background_source_distances(z_source)
+        )
+
+    def _background_source_distances(self, z_source):
+        """Distances to a source redshift in the background cosmology.
+
+        They are computed the first time that a source redshift is used, and stored in
+        self._stored_source_distances. Later calls return the stored distances if the
+        background cosmology is still the same instance. Otherwise, they are computed
+        for the new cosmology and replace the stored ones.
+
+        :param z_source: float, source redshift
+        :return: T_ij_start, T_ij_stop, T_z_source, see _compute_source_distances()
+        """
+        if self.kwargs_class["cosmo_interp"]:
+            # not stored, the interpolation already avoids the expensive integrals
+            return self._compute_source_distances(z_source)
+
+        cosmo = self._multi_plane_base._cosmo_bkg.cosmo
+        key = float(z_source)
+        if key in self._stored_source_distances:
+            stored_cosmo, distances = self._stored_source_distances[key]
+            if stored_cosmo is cosmo:
+                return distances
+
+        distances = self._compute_source_distances(z_source)
+        if len(self._stored_source_distances) >= self._max_stored_redshifts:
+            # limits the memory when many different source redshifts are used
+            self._stored_source_distances.clear()
+        self._stored_source_distances[key] = (cosmo, distances)
+        return distances
+
+    def _compute_source_distances(self, z_source):
+        """Computes the transverse co-moving distances that ray-tracing to a source
+        redshift needs.
+
+        :param z_source: float, source redshift
+        :return: T_ij_start (from the observer to the first deflector), T_ij_stop (from
+            the last deflector in front of the source to the source), T_z_source (from
+            the observer to the source)
+        """
+        T_ij_start, T_ij_stop = self._multi_plane_base.transverse_distance_start_stop(
             z_start=0, z_stop=z_source, include_z_start=False
         )
-        self._T_z_source = self._multi_plane_base._cosmo_bkg.T_xy(0, z_source)
+        T_z_source = self._multi_plane_base._cosmo_bkg.T_xy(0, z_source)
+        return T_ij_start, T_ij_stop, T_z_source
 
     def set_background_cosmo(self, cosmo):
         """Set the background cosmology.

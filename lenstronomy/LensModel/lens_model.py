@@ -10,11 +10,17 @@ from lenstronomy.Cosmo.lens_cosmo import LensCosmo
 from lenstronomy.Util import constants as const
 from lenstronomy.Util.cosmo_util import get_astropy_cosmology
 from astropy.cosmology import default_cosmology
+from collections import namedtuple
 from contextlib import contextmanager
 import copy
 import warnings
 
 __all__ = ["LensModel"]
+
+# quantities of LensModel that depend on the source redshift
+SourceScaling = namedtuple(
+    "SourceScaling", ["lens_cosmo", "alpha_scaling", "ddt_scaling"]
+)
 
 
 class LensModel(object):
@@ -109,6 +115,10 @@ class LensModel(object):
         self.cosmo = cosmo
         self.cosmology_sampling = cosmology_sampling
         self.cosmology_model = cosmology_model
+        # {source redshift: (cosmology instance, SourceScaling for this cosmology)},
+        # filled and used by _source_scaling()
+        self._stored_source_scalings = {}
+        self._max_stored_redshifts = 100
 
         # Are there line-of-sight corrections?
         permitted_los_models = ["LOS", "LOS_MINIMAL"]
@@ -638,21 +648,62 @@ class LensModel(object):
                 raise NotImplementedError(
                     "SinglePlaneLOS lens model does not support change in redshift"
                 )
-            alpha_scaling = self._lensCosmo.beta_double_source_plane(
+            source_scaling = self._source_scaling(z_source)
+            self.lens_model.change_redshift_scaling(source_scaling.alpha_scaling)
+
+        if self.z_lens is not None:
+            source_scaling = self._source_scaling(z_source)
+            self._lensCosmo = source_scaling.lens_cosmo
+            self._ddt_scaling = source_scaling.ddt_scaling
+        self.z_source = z_source
+
+    def _source_scaling(self, z_source):
+        """LensCosmo instance and scalings for a source redshift.
+
+        They are computed the first time that a source redshift is used, and stored in
+        self._stored_source_scalings. Later calls return the stored result if self.cosmo
+        is still the same instance. Otherwise, it is computed for the new cosmology and
+        replaces the stored one.
+
+        :param z_source: source redshift
+        :return: SourceScaling instance, see _compute_source_scaling()
+        """
+        key = float(z_source)
+        if key in self._stored_source_scalings:
+            stored_cosmo, source_scaling = self._stored_source_scalings[key]
+            if stored_cosmo is self.cosmo:
+                return source_scaling
+
+        source_scaling = self._compute_source_scaling(z_source)
+        if len(self._stored_source_scalings) >= self._max_stored_redshifts:
+            # limits the memory when many different source redshifts are used
+            self._stored_source_scalings.clear()
+        self._stored_source_scalings[key] = (self.cosmo, source_scaling)
+        return source_scaling
+
+    def _compute_source_scaling(self, z_source):
+        """Computes how the deflection angles and the time-delay distance change from
+        z_source_convention to another source redshift.
+
+        :param z_source: source redshift
+        :return: SourceScaling instance with lens_cosmo (LensCosmo instance for
+            z_source), alpha_scaling (scaling of the reduced deflection angles, None in
+            multi-plane mode, where it is not needed) and ddt_scaling (scaling of the
+            time-delay distance)
+        """
+        lens_cosmo = LensCosmo(self.z_lens, z_source, cosmo=self.cosmo)
+        if self.multi_plane is True:
+            alpha_scaling = None
+        else:
+            alpha_scaling = lens_cosmo.beta_double_source_plane(
                 z_lens=self.z_lens,
                 z_source_1=z_source,
                 z_source_2=self._z_source_convention,
             )
-            self.lens_model.change_redshift_scaling(alpha_scaling)
-
-        if self.z_lens is not None:
-            self._lensCosmo = LensCosmo(self.z_lens, z_source, cosmo=self.cosmo)
-            if self._z_source_convention is not None:
-                ddt_scaling = self._lensCosmo.background.ddt_scaling(
-                    self.z_lens, self._z_source_convention, z_source
-                )
-                self._ddt_scaling = ddt_scaling
-        self.z_source = z_source
+        ddt_scaling = lens_cosmo.background.ddt_scaling(
+            self.z_lens, self._z_source_convention, z_source
+        )
+        return SourceScaling(lens_cosmo, alpha_scaling, ddt_scaling)
 
     @contextmanager
     def temporary_source_redshift(self, z_source):

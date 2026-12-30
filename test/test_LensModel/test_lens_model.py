@@ -497,6 +497,30 @@ class TestLensModel(object):
         npt.assert_almost_equal(beta_x_new, beta_x, decimal=8)
         npt.assert_almost_equal(beta_y_new, beta_y, decimal=8)
 
+    def test_change_source_redshift_cosmo_interp(self):
+        """The interpolated distances reach a source behind the previous one."""
+        kwargs_model = {
+            "lens_model_list": ["SIS", "SIS"],
+            "lens_redshift_list": [0.5, 1.0],
+            "z_source_convention": 1.5,
+            "multi_plane": True,
+            "cosmo_interp": True,
+        }
+        kwargs_lens = [
+            {"theta_E": 1.0, "center_x": 0, "center_y": 0},
+            {"theta_E": 0.3, "center_x": 0.4, "center_y": 0.3},
+        ]
+        lens_model = LensModel(z_source=1.5, **kwargs_model)
+        for z_source in [2.5, 1.5]:
+            lens_model.change_source_redshift(z_source)
+            lens_model_new = LensModel(z_source=z_source, **kwargs_model)
+            assert lens_model.z_source == z_source
+            npt.assert_allclose(
+                lens_model.ray_shooting(1.5, 0.2, kwargs_lens),
+                lens_model_new.ray_shooting(1.5, 0.2, kwargs_lens),
+                rtol=1e-8,
+            )
+
     def test_update_cosmology(self):
         from astropy.cosmology import FlatwCDM
 

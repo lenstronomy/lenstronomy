@@ -244,3 +244,24 @@ def test_point_source_redshift(kwargs_sampling, kwargs_special):
             mapping_expected.image2source(1.0, 0.5, kwargs_lens, 1, kwargs_special),
             rtol=1e-8,
         )
+
+
+def test_unknown_source_redshift_raise():
+    """The sampled distance ratios only define the distances to the planes of the
+    model."""
+    lens_model = LensModel(
+        ["SIS", "SIS"],
+        multi_plane=True,
+        lens_redshift_list=[0.5, 1.0],
+        z_source=2.0,
+        cosmo=FlatLambdaCDM(H0=70, Om0=0.3),
+        distance_ratio_sampling=True,
+    )
+    light_model = LightModel(["GAUSSIAN"] * 2, source_redshift_list=[1.5, 2.0])
+    mapping = Image2SourceMapping(lens_model, light_model)
+    mapping.update_distances({"factor_beta_1_2": 0.8, "factor_beta_2_3": 1.15})
+
+    lens_model.change_source_redshift(1.5)
+    with pytest.raises(ValueError, match="z_source=1.7 is not one of the planes"):
+        lens_model.change_source_redshift(1.7)
+    assert lens_model.z_source == 1.5

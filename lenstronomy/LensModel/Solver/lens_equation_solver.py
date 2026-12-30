@@ -521,7 +521,7 @@ class LensEquationSolver(object):
                 f_xx, f_xy, f_yx, f_yy = self.lensModel.hessian(
                     x_guess, y_guess, kwargs_lens
                 )
-                DistMatrix = np.array([[1 - f_yy, f_yx], [f_xy, 1 - f_xx]])
+                DistMatrix = np.array([[1 - f_yy, f_xy], [f_yx, 1 - f_xx]])
                 det = (1 - f_xx) * (1 - f_yy) - f_xy * f_yx
                 deltaVec = np.array([x_mapped - source_x, y_mapped - source_y])
                 image_plane_vector = DistMatrix.dot(deltaVec) / det

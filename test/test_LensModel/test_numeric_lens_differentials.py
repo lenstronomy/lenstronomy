@@ -5,7 +5,7 @@ import pytest
 import numpy.testing as npt
 
 from lenstronomy.LensModel.lens_model import LensModel
-from lenstronomy.Util import util
+from lenstronomy.Util import param_util, util
 
 
 class TestNumerics(object):
@@ -1003,6 +1003,11 @@ def test_gnfw_ellipse_gauss_dec_precision():
 def test_elliptical_potential_round_off(lens_model, kwargs):
     # positions of several arc seconds, where a small step is dominated by round-off
     x, y = np.random.RandomState(42).uniform(1, 10, size=(2, 1000))
+    # exclude points within 2e-3 of r_/Rs = 1, where (1 - F(X))/(X^2 - 1) in Hernquist
+    # loses digits before finite differencing and causes platform-dependent libm rounding
+    x_, y_ = param_util.transform_e1e2_square_average(x, y, 0.1, -0.07, 0, 0)
+    mask = np.abs(np.hypot(x_, y_) / 5.0 - 1.0) > 2e-3
+    x, y = x[mask], y[mask]
     lens_model = LensModel([lens_model])
     kwargs = [{"Rs": 5.0, "e1": 0.1, "e2": -0.07, **kwargs}]
     npt.assert_allclose(

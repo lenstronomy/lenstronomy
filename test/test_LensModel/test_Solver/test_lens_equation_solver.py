@@ -620,5 +620,20 @@ class TestLensEquationSolver(object):
         assert not analytical_lens_model_support(lens_model_list)
 
 
+def test_solver_with_two_bpl_profiles():
+    lens_model = LensModel(["BPL", "BPL"])
+    kwargs = {"a": 1.9, "a_c": 1.2, "r_c": 0.3, "e1": 0.1, "e2": 0, "center_y": 0}
+    kwargs_lens = [
+        {**kwargs, "b": 1.0, "center_x": 0},
+        {**kwargs, "b": 0.3, "center_x": 1.5},
+    ]
+    x, y = LensEquationSolver(lens_model).image_position_from_source(
+        0.1, 0.05, kwargs_lens
+    )
+    beta_x, beta_y = lens_model.ray_shooting(x, y, kwargs_lens)
+    npt.assert_allclose(beta_x, 0.1, atol=1e-8)
+    npt.assert_allclose(beta_y, 0.05, atol=1e-8)
+
+
 if __name__ == "__main__":
     pytest.main()

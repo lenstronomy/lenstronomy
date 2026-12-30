@@ -1,5 +1,6 @@
 from lenstronomy.PointSource.Types.source_position import SourcePositions
 from lenstronomy.LensModel.lens_model import LensModel
+import numpy as np
 import pytest
 import numpy.testing as npt
 
@@ -69,6 +70,15 @@ class TestLensedPosition(object):
             kwargs_lens_eqn_solver=None,
         )
         npt.assert_almost_equal(amp_pert, 0.1 * amp)
+
+    def test_mag_pert_input_unchanged(self):
+        # float and integer arrays, repeated calls give the same amplitudes
+        for point_amp in [np.array([2.0, 1.0]), np.array([2, 1])]:
+            kwargs = {**self.kwargs, "point_amp": point_amp, "mag_pert": [0.5, 0.1]}
+            for _ in range(2):
+                amp = self.ps.image_amplitude(kwargs, kwargs_lens=self.kwargs_lens)
+                npt.assert_almost_equal(amp, [1, 0.1], decimal=8)
+            npt.assert_array_equal(point_amp, [2, 1])
 
     def test_source_amplitude(self):
         amp = self.ps.source_amplitude(self.kwargs, kwargs_lens=self.kwargs_lens)

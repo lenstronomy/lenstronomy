@@ -131,7 +131,7 @@ class LensProfileAnalysis(object):
             kwargs_lens,
             center_x=None,
             center_y=None,
-            num_azimuthal_points=10,
+            num_azimuthal_points=20,
         )
 
         return self.effective_einstein_radius_from_radial_profile(r_array, kappa_r)
@@ -249,9 +249,9 @@ class LensProfileAnalysis(object):
         center_x, center_y = analysis_util.profile_center(
             kwargs_lens, center_x, center_y
         )
-        x, y = util.points_on_circle(radius, num_points)
+        x, y = util.points_on_circle(radius, num_points, connect_ends=False)
         dr = 0.01
-        x_dr, y_dr = util.points_on_circle(radius + dr, num_points)
+        x_dr, y_dr = util.points_on_circle(radius + dr, num_points, connect_ends=False)
 
         if alpha_differentials:
             alpha_E_x_i, alpha_E_y_i = self._lens_model.alpha(
@@ -307,7 +307,7 @@ class LensProfileAnalysis(object):
         center_x, center_y = analysis_util.profile_center(
             kwargs_lens, center_x, center_y
         )
-        x, y = util.points_on_circle(radius, num_points)
+        x, y = util.points_on_circle(radius, num_points, connect_ends=False)
         ext = LensModelExtensions(lensModel=self._lens_model)
         (
             lambda_rad,
@@ -358,7 +358,9 @@ class LensProfileAnalysis(object):
         r_list = np.array(r_list)
         r = (np.ones((num_azimuthal_points, len(r_list))) * r_list).T
 
-        cos_angle, sin_angle = util.points_on_circle(1, num_points=num_azimuthal_points)
+        cos_angle, sin_angle = util.points_on_circle(
+            1, num_points=num_azimuthal_points, connect_ends=False
+        )
         x = (r * cos_angle).flatten()
         y = (r * sin_angle).flatten()
 

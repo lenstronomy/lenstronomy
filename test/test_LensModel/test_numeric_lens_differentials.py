@@ -1,10 +1,11 @@
 __author__ = "sibirrer"
 
 import numpy as np
+import pytest
 import numpy.testing as npt
 
 from lenstronomy.LensModel.lens_model import LensModel
-from lenstronomy.Util import util
+from lenstronomy.Util import param_util, util
 
 
 class TestNumerics(object):
@@ -977,3 +978,40 @@ class TestNumericsProfile(object):
         }
         lens_model = ["BPL"]
         self.assert_differentials(lens_model, kwargs, diff=2e-3, decimal=1)
+
+
+def test_gnfw_ellipse_gauss_dec_precision():
+    # high precision at radii much larger than the smallest Gaussian components
+    lens_model = LensModel(["GNFW_ELLIPSE_GAUSS_DEC"])
+    kwargs = [{"Rs": 10.0, "alpha_Rs": 2.0, "gamma_in": 1.4, "e1": 0.1, "e2": -0.07}]
+    x, y = np.array([1.0, 0.7, -0.2]), np.array([0.1, -0.7, 1.0])
+    npt.assert_allclose(
+        lens_model.hessian(x, y, kwargs),
+        lens_model.hessian(x, y, kwargs, diff=1e-4),
+        atol=1e-6,
+    )
+
+
+@pytest.mark.parametrize(
+    "lens_model, kwargs",
+    [
+        ("NFW_ELLIPSE_POTENTIAL", {"alpha_Rs": 1.0}),
+        ("TNFW_ELLIPSE_POTENTIAL", {"alpha_Rs": 1.0, "r_trunc": 8.0}),
+        ("HERNQUIST_ELLIPSE_POTENTIAL", {"sigma0": 1.0}),
+    ],
+)
+def test_elliptical_potential_round_off(lens_model, kwargs):
+    # positions of several arc seconds, where a small step is dominated by round-off
+    x, y = np.random.RandomState(42).uniform(1, 10, size=(2, 1000))
+    # exclude points within 2e-3 of r_/Rs = 1, where (1 - F(X))/(X^2 - 1) in Hernquist
+    # loses digits before finite differencing and causes platform-dependent libm rounding
+    x_, y_ = param_util.transform_e1e2_square_average(x, y, 0.1, -0.07, 0, 0)
+    mask = np.abs(np.hypot(x_, y_) / 5.0 - 1.0) > 2e-3
+    x, y = x[mask], y[mask]
+    lens_model = LensModel([lens_model])
+    kwargs = [{"Rs": 5.0, "e1": 0.1, "e2": -0.07, **kwargs}]
+    npt.assert_allclose(
+        lens_model.hessian(x, y, kwargs),
+        lens_model.hessian(x, y, kwargs, diff=1e-4),
+        atol=5e-6,
+    )

@@ -59,7 +59,7 @@ class HernquistEllipsePotential(LensProfileBase):
 
     def __init__(self):
         self.spherical = Hernquist()
-        self._diff = 0.00000001
+        self._diff = 0.000001
         super(HernquistEllipsePotential, self).__init__()
 
     def function(self, x, y, sigma0, Rs, e1, e2, center_x=0, center_y=0):

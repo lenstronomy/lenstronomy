@@ -480,7 +480,7 @@ class GeneralizedNFWEllipseGaussDec(GaussDecompositionAbstract):
         sigma_start_mult=0.0001,
         sigma_end_mult=250.0,
         precision=10,
-        use_scipy_wofz=False,
+        use_scipy_wofz=True,
         min_ellipticity=1e-5,
     ):
         """Set up settings for the Gaussian decomposition.

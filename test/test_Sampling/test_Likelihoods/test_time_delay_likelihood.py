@@ -402,5 +402,24 @@ class TestTimeDelayLikelihood(object):
         npt.assert_almost_equal(logL, -9108.078115857057, decimal=3)
 
 
+def test_bimodal_logL_far_from_data():
+    lens_model = LensModel(["SIS"], z_lens=0.5, z_source=1.5)
+    point_source = PointSource(["LENSED_POSITION"], lens_model)
+    kwargs_lens = [{"theta_E": 1.0, "center_x": 0, "center_y": 0}]
+    kwargs_ps = [{"ra_image": [1.2, -0.8, 0.1], "dec_image": [0.1, 0.2, 0.9]}]
+    delays = np.array([1000.0, 1000.0])
+    errors = np.ones(2)
+    likelihood = TimeDelayLikelihood(
+        [delays, delays + 5],
+        [errors, errors],
+        lens_model,
+        point_source,
+        bimodal_measurement=True,
+    )
+    logL = likelihood.logL(kwargs_lens, kwargs_ps, {"D_dt": 3000.0})
+    assert np.isfinite(logL)
+    assert logL < -1000
+
+
 if __name__ == "__main__":
     pytest.main()

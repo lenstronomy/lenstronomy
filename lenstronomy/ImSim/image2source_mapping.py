@@ -1,7 +1,6 @@
 import numpy as np
 from lenstronomy.Cosmo.background import Background
 from lenstronomy.ImSim.multiplane_organizer import MultiPlaneOrganizer
-from lenstronomy.Util.cosmo_util import get_astropy_cosmology
 
 __all__ = ["Image2SourceMapping"]
 
@@ -38,7 +37,8 @@ class Image2SourceMapping(object):
         light_model_list = source_model.profile_type_list
         self._multi_lens_plane = lens_model.multi_plane
         self._distance_ratio_sampling = False
-        self._cosmology_sampling = False
+        # not an attribute of the LensModel of JAXtronomy
+        self._cosmology_sampling = getattr(lens_model, "cosmology_sampling", False)
 
         # sort out source redshifts in the multi-lens-plane case
         if self._multi_lens_plane:
@@ -50,9 +50,6 @@ class Image2SourceMapping(object):
                 self._source_redshift_list = source_model.redshift_list
             self._lens_redshift_list = self._lens_model.redshift_list
 
-            if self._lens_model.lens_model.cosmology_sampling:
-                self._cosmology_sampling = True
-
             if self._lens_model.lens_model.distance_ratio_sampling:
                 self._distance_ratio_sampling = True
                 self._joint_unique_redshift_list = list(
@@ -61,10 +58,6 @@ class Image2SourceMapping(object):
                         + list(self._lens_redshift_list)
                     )
                 )
-
-        else:
-            # not an attribute of the LensModel of JAXtronomy
-            self._cosmology_sampling = getattr(lens_model, "cosmology_sampling", False)
 
         self._deflection_scaling_list = source_model.deflection_scaling_list
         self._multi_source_plane = True
@@ -149,13 +142,6 @@ class Image2SourceMapping(object):
             self._T_ij_start_list.append(T_ij_start)
             self._T_ij_end_list.append(T_ij_end)
             z_start = z_stop
-
-    def set_background_cosmo(self, cosmo):
-        """Sets the cosmology for the multi-lens-plane case."""
-        self._lens_model.cosmo = cosmo
-        self._lens_model.lens_model.set_background_cosmo(cosmo)
-        self._bkg_cosmo.cosmo = cosmo
-        self.set_T_ij_arrays()
 
     @property
     def T_ij_start_list(self):
@@ -248,11 +234,11 @@ class Image2SourceMapping(object):
         return x_source, y_source
 
     def update_distances(self, kwargs_special):
-        """Updates the distances if distance_ratio_sampling or cosmology_sampling is
-        True.
+        """Updates the lens model and the distances to the source planes, which the lens
+        model does not know, if distance_ratio_sampling or cosmology_sampling is True.
 
         :param kwargs_special: keyword arguments of the sampled distance ratios or
-            cosmology. In single-lens-plane mode, None keeps the current cosmology.
+            cosmology. None keeps the current cosmology.
         """
         if self._distance_ratio_sampling:
             self.multi_plane_organizer.update_lens_T_lists(
@@ -263,17 +249,10 @@ class Image2SourceMapping(object):
             )
 
         if self._cosmology_sampling:
+            self._lens_model.update_distances(kwargs_special)
             if self._multi_lens_plane:
-                cosmo = get_astropy_cosmology(
-                    self._lens_model.lens_model.cosmology_model, kwargs_special
-                )
-                self.set_background_cosmo(cosmo)
-            elif kwargs_special is not None:
-                # changes the scaling of the deflection angles to the source redshift
-                cosmo = get_astropy_cosmology(
-                    self._lens_model.cosmology_model, kwargs_special
-                )
-                self._lens_model.update_cosmology(cosmo)
+                self._bkg_cosmo.cosmo = self._lens_model.cosmo
+                self.set_T_ij_arrays()
 
     def image_flux_joint(
         self, x, y, kwargs_lens, kwargs_source, kwargs_special=None, k=None

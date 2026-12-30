@@ -574,12 +574,11 @@ def test_cosmology_sampling(multi_plane, z_source, point_source_redshift):
         )
     assert np.max(np.abs(images[1] - images[0])) > 1e-3 * np.max(images[0])
 
-    if not multi_plane:
-        # keeps the cosmology without the parameters of a sample
-        npt.assert_array_equal(
-            image_model.image(kwargs_lens, kwargs_source, kwargs_ps=kwargs_ps),
-            images[-1],
-        )
+    # keeps the cosmology without the parameters of a sample
+    npt.assert_array_equal(
+        image_model.image(kwargs_lens, kwargs_source, kwargs_ps=kwargs_ps),
+        images[-1],
+    )
 
 
 if __name__ == "__main__":

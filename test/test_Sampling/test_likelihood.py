@@ -487,6 +487,108 @@ class TestLikelihood(object):
         # the astrometric likelihood uses the first point source model only
         npt.assert_allclose(logL, np.sum(logL_image) + np.sum(logL_image[:4]))
 
+    @pytest.mark.parametrize("multi_plane", [False, True])
+    @pytest.mark.parametrize("model", ["SOURCE_POSITION", "LENSED_POSITION"])
+    @pytest.mark.parametrize(
+        "likelihood_list",
+        [
+            ["time_delay_likelihood"],
+            ["flux_ratio_likelihood"],
+            ["time_delay_likelihood", "image_position_likelihood"],
+        ],
+    )
+    def test_cosmology_sampling(self, likelihood_list, model, multi_plane):
+        """The likelihoods use the cosmology of the sample, not the one of the previous
+        sample."""
+        from astropy.cosmology import FlatLambdaCDM
+        from lenstronomy.LensModel.Solver.lens_equation_solver import LensEquationSolver
+
+        kwargs_model = {
+            "lens_model_list": ["SIE", "SIS"],
+            "z_lens": 0.5,
+            "z_source": 2.0,
+            "z_source_convention": 2.0,
+            "point_source_model_list": [model],
+            "point_source_redshift_list": [1.5],
+        }
+        if multi_plane:
+            kwargs_model.update({"multi_plane": True, "lens_redshift_list": [0.5, 1.0]})
+        kwargs_lens = [
+            {"theta_E": 1.0, "e1": 0.1, "e2": 0.05, "center_x": 0, "center_y": 0},
+            {"theta_E": 0.25, "center_x": 1.2, "center_y": 0.8},
+        ]
+
+        # data for the true cosmology
+        lens_model, _, _, _, _ = class_creator.create_class_instances(
+            cosmo=FlatLambdaCDM(H0=75, Om0=0.45), **{**kwargs_model, "z_source": 1.5}
+        )
+        kwargs_ps = [{"ra_source": 0.1, "dec_source": 0.05}]
+        x, y = LensEquationSolver(lens_model).image_position_from_source(
+            0.1, 0.05, kwargs_lens
+        )
+        assert len(x) >= 2
+        if model == "LENSED_POSITION":
+            kwargs_ps = [{"ra_image": x, "dec_image": y}]
+        t_days = lens_model.arrival_time(x, y, kwargs_lens)
+        mag = np.abs(lens_model.magnification(x, y, kwargs_lens))
+        kwargs_data = {
+            "time_delays_measured": t_days[1:] - t_days[0],
+            "time_delays_uncertainties": 0.01 * np.ones(len(x) - 1),
+            "flux_ratios": mag[1:] / mag[0],
+            "flux_ratio_errors": 0.001 * np.ones(len(x) - 1),
+            "ra_image_list": [x],
+            "dec_image_list": [y],
+        }
+
+        kwargs_model.update(
+            {"cosmology_sampling": True, "cosmo": FlatLambdaCDM(H0=70, Om0=0.3)}
+        )
+        likelihood = Likelihood(
+            kwargs_data_joint=kwargs_data,
+            kwargs_model=kwargs_model,
+            param_class=Param(kwargs_model, num_point_source_list=[len(x)]),
+            image_likelihood=False,
+            **{name: True for name in likelihood_list},
+        )
+        logL_list = [
+            likelihood.log_likelihood(
+                {
+                    "kwargs_lens": kwargs_lens,
+                    "kwargs_ps": kwargs_ps,
+                    "kwargs_special": {"H0": H0, "Om0": Om0},
+                }
+            )
+            for H0, Om0 in [(75, 0.45), (70, 0.3), (75, 0.45)]
+        ]
+        npt.assert_allclose([logL_list[0], logL_list[2]], 0, atol=1e-3)
+        assert logL_list[1] < -1
+
+    def test_cosmology_sampling_custom_logL(self):
+        """No cosmology is made for a sample that the custom likelihood excludes."""
+        kwargs_model = {
+            "lens_model_list": ["SIS"],
+            "multi_plane": True,
+            "lens_redshift_list": [0.5],
+            "z_source": 2.0,
+            "cosmology_sampling": True,
+        }
+
+        def custom_logL(kwargs_special, **kwargs):
+            return -np.inf if kwargs_special["Om0"] < 0 else 0
+
+        likelihood = Likelihood(
+            kwargs_data_joint={},
+            kwargs_model=kwargs_model,
+            param_class=Param(kwargs_model),
+            image_likelihood=False,
+            custom_logL_addition=custom_logL,
+        )
+        kwargs = {
+            "kwargs_lens": [{"theta_E": 1.0, "center_x": 0, "center_y": 0}],
+            "kwargs_special": {"H0": 70, "Om0": -0.1},
+        }
+        assert likelihood.log_likelihood(kwargs) == -np.inf
+
     def test_multi_source_redshift_likelihood(self):
         """This function tests the likelihood with multiple point sources at different
         source redshift and the recovery of log likelihood=0 when providing the exact

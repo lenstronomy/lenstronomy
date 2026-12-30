@@ -551,7 +551,7 @@ class TestLensModel(object):
 
         updates = [LensModel.update_cosmology]
         if multi_plane:
-            # as in Image2SourceMapping, keeps the MultiPlane instance
+            # keeps the MultiPlane instance
             updates.append(_set_background_cosmo)
         for update in updates:
             lens_model = make_model(cosmo_a)
@@ -603,7 +603,9 @@ class TestLensModel(object):
         for z_source in np.linspace(1.1, 1.9, 120):
             with lens_model.temporary_source_redshift(z_source):
                 pass
-        assert len(lens_model._redshift_scaling_cache) <= 100
+        assert len(lens_model._stored_source_scalings) <= 100
+        if multi_plane:
+            assert len(lens_model.lens_model._stored_source_distances) <= 100
         with lens_model.temporary_source_redshift(1.5):
             npt.assert_array_equal(lens_model.ray_shooting(1.5, 0.2, kwargs_lens), beta)
 

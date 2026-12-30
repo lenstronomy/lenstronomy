@@ -417,5 +417,29 @@ class TestRaise(unittest.TestCase):
             class_instance = Image2SourceMapping(lens_model, light_model)
 
 
+def test_single_source_redshift_below_lens_z_source():
+    lens_model = LensModel(
+        ["SIS"], lens_redshift_list=[0.5], z_source=3.0, multi_plane=True
+    )
+    kwargs_lens = [{"theta_E": 1.0, "center_x": 0, "center_y": 0}]
+    gaussian = {"amp": 1, "sigma": 0.3, "center_x": 0.1, "center_y": 0}
+    x, y = np.array([1.2, 0.9]), np.array([0.1, 0.3])
+
+    light_model = LightModel(["GAUSSIAN"], source_redshift_list=[1.0])
+    mapping = Image2SourceMapping(lens_model, light_model)
+    flux = mapping.image_flux_joint(x, y, kwargs_lens, [gaussian])
+
+    lens_model_z1 = LensModel(
+        ["SIS"],
+        lens_redshift_list=[0.5],
+        z_source=1.0,
+        z_source_convention=3.0,
+        multi_plane=True,
+    )
+    beta_x, beta_y = lens_model_z1.ray_shooting(x, y, kwargs_lens)
+    flux_z1 = LightModel(["GAUSSIAN"]).surface_brightness(beta_x, beta_y, [gaussian])
+    npt.assert_allclose(flux, flux_z1)
+
+
 if __name__ == "__main__":
     pytest.main()

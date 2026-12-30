@@ -352,8 +352,9 @@ class TestTimeDelayLikelihood(object):
             cosmology_model="FlatLambdaCDM",
         )
         kwargs_lens_eqn_solver = {
-            "min_distance": 0.1,
-            "search_window": 10,
+            # fine grid, to always find the same one of the two faint central images
+            "min_distance": 0.02,
+            "search_window": 5,
             "precision_limit": 10 ** (-10),
             "num_iter_max": 30000,
             "arrival_time_sort": True,

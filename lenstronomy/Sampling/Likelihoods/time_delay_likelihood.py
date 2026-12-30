@@ -241,4 +241,4 @@ class TimeDelayLikelihood(object):
 
         :return: number of time delay measurements
         """
-        return len(self._delays_measured)
+        return int(sum(np.sum(mask) for mask in self._measurement_bool_list))

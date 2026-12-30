@@ -421,5 +421,33 @@ def test_bimodal_logL_far_from_data():
     assert logL < -1000
 
 
+def test_num_data():
+    lens_model = LensModel(["SIS"], z_lens=0.5, z_source=1.5)
+    point_source = PointSource(["LENSED_POSITION"], lens_model)
+    delays = np.array([10.0, 20.0, 30.0])
+    errors = np.ones(3)
+    assert TimeDelayLikelihood(delays, errors, lens_model, point_source).num_data == 3
+    assert (
+        TimeDelayLikelihood(
+            delays,
+            errors,
+            lens_model,
+            point_source,
+            time_delay_measurement_bool_list=[[True, False, True]],
+        ).num_data
+        == 2
+    )
+    assert (
+        TimeDelayLikelihood(
+            [delays, delays + 5],
+            [errors, errors],
+            lens_model,
+            point_source,
+            bimodal_measurement=True,
+        ).num_data
+        == 3
+    )
+
+
 if __name__ == "__main__":
     pytest.main()

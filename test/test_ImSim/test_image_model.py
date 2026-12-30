@@ -409,6 +409,32 @@ class TestImageModel(object):
         image = imageModel.image(kwargs_lens=kwargs_lens, kwargs_ps=kwargs_ps)
         assert np.sum(image) > 0
 
+    def test_point_source_redshift(self):
+        # the image does not depend on what was computed before
+        lens_model = LensModel(
+            ["SIS"], z_lens=0.5, z_source=2.0, z_source_convention=2.0
+        )
+        point_source = PointSource(
+            ["SOURCE_POSITION"], lens_model=lens_model, redshift_list=[1.0]
+        )
+        model = ImageModel(
+            self.imageModel.Data,
+            self.imageModel.PSF,
+            lens_model_class=lens_model,
+            source_model_class=LightModel(["GAUSSIAN"]),
+            point_source_class=point_source,
+        )
+        kwargs = {
+            "kwargs_lens": [{"theta_E": 1.0, "center_x": 0, "center_y": 0}],
+            "kwargs_source": [
+                {"amp": 1, "sigma": 0.1, "center_x": 0.05, "center_y": 0}
+            ],
+            "kwargs_ps": [{"ra_source": 0.1, "dec_source": 0, "point_amp": [2, 1]}],
+        }
+        image = model.image(point_source_add=False, **kwargs)
+        model.image(**kwargs)
+        npt.assert_array_equal(model.image(point_source_add=False, **kwargs), image)
+
     def test_error_map_source(self):
         sourceModel = LightModel(light_model_list=["UNIFORM", "UNIFORM"])
 

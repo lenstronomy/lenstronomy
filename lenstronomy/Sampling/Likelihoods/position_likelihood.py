@@ -286,20 +286,18 @@ class PositionLikelihood(object):
             ):
                 x_image = kwargs_ps[k]["ra_image"]
                 y_image = kwargs_ps[k]["dec_image"]
-                self._lensModel.change_source_redshift(redshift_list[k])
                 # calculating the individual source positions from the image positions
                 k_list = self._pointSource.k_list(k)
+                ray_shooting, hessian = [], []
+                with self._lensModel.temporary_source_redshift(redshift_list[k]):
+                    for i in range(len(x_image)):
+                        k_lens = None if k_list is None else k_list[i]
+                        args = x_image[i], y_image[i], kwargs_lens, k_lens
+                        ray_shooting.append(self._lensModel.ray_shooting(*args))
+                        hessian.append(self._lensModel.hessian(*args))
                 for i in range(len(x_image)):
-                    if k_list is not None:
-                        k_lens = k_list[i]
-                    else:
-                        k_lens = None
-                    x_source_i, y_source_i = self._lensModel.ray_shooting(
-                        x_image[i], y_image[i], kwargs_lens, k=k_lens
-                    )
-                    f_xx, f_xy, f_yx, f_yy = self._lensModel.hessian(
-                        x_image[i], y_image[i], kwargs_lens, k=k_lens
-                    )
+                    x_source_i, y_source_i = ray_shooting[i]
+                    f_xx, f_xy, f_yx, f_yy = hessian[i]
                     A = np.array([[1 - f_xx, -f_xy], [-f_yx, 1 - f_yy]])
                     Sigma_theta = np.array([[1, 0], [0, 1]]) * sigma**2
                     Sigma_beta = image2source_covariance(A, Sigma_theta)

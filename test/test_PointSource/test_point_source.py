@@ -429,6 +429,52 @@ def test_linear_response_set_source_redshifts(multi_plane):
     npt.assert_allclose(amp[0], amp_image[0], rtol=1e-6)
 
 
+@pytest.mark.parametrize("multi_plane", [False, True])
+@pytest.mark.parametrize("model", ["SOURCE_POSITION", "LENSED_POSITION"])
+@pytest.mark.parametrize("fixed_magnification", [False, True])
+def test_lens_model_redshift_unchanged(multi_plane, model, fixed_magnification):
+    # the lens model can be shared with extended sources at another redshift
+    kwargs_model = {"z_source": 2.0, "z_source_convention": 2.0}
+    if multi_plane:
+        kwargs_model.update({"multi_plane": True, "lens_redshift_list": [0.5]})
+    else:
+        kwargs_model["z_lens"] = 0.5
+    lens_model = LensModel(["SIS"], **kwargs_model)
+    kwargs_lens = [{"theta_E": 1.0, "center_x": 0, "center_y": 0}]
+    beta = lens_model.ray_shooting(0.5, 0.8, kwargs_lens)
+    point_source = PointSource(
+        [model],
+        lens_model=lens_model,
+        fixed_magnification_list=[fixed_magnification],
+        redshift_list=[1.0],
+    )
+    # images of a source at (0.1, 0) and z=1
+    kwargs_model["z_source"] = 1.0
+    theta_E = LensModel(["SIS"], **kwargs_model).alpha(1.0, 0.0, kwargs_lens)[0]
+    kwargs_ps = {"source_amp": 1, "point_amp": [2, 1]}
+    if model == "SOURCE_POSITION":
+        kwargs_ps.update({"ra_source": 0.1, "dec_source": 0})
+    else:
+        x_image = [0.1 + theta_E, 0.1 - theta_E]
+        kwargs_ps.update({"ra_image": x_image, "dec_image": [0, 0]})
+    for method in [
+        point_source.image_position,
+        point_source.source_position,
+        point_source.image_amplitude,
+        point_source.source_amplitude,
+        point_source.linear_response_set,
+    ]:
+        method([kwargs_ps], kwargs_lens)
+        assert lens_model.z_source == 2.0
+        npt.assert_array_equal(lens_model.ray_shooting(0.5, 0.8, kwargs_lens), beta)
+    point_source.image_position([kwargs_ps], kwargs_lens, additional_images=True)
+    assert lens_model.z_source == 2.0
+
+    # the images are those of one source at the redshift of the point source
+    assert point_source.check_image_positions([kwargs_ps], kwargs_lens)
+    assert lens_model.z_source == 2.0
+
+
 class TestRaise(unittest.TestCase):
     def test_raise(self):
         with self.assertRaises(ValueError):

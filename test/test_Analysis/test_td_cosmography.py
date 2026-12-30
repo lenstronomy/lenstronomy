@@ -85,6 +85,32 @@ class TestTDCosmography(object):
         ratio = fermat_pot / fermat_pot_true
         assert np.max(np.abs(ratio)) > 1.05
 
+    @pytest.mark.parametrize("redshift_list", [[1.0], [1.0, 2.0]])
+    def test_time_delays_point_source_redshift(self, redshift_list):
+        # time delays of the first point source, at its own redshift
+        kwargs_lens = [{"theta_E": 1.0, "center_x": 0, "center_y": 0}]
+        kwargs_ps = [{"ra_source": 0.103, "dec_source": 0.047}] * len(redshift_list)
+        kwargs_model = {
+            "lens_model_list": ["SIS"],
+            "z_lens": 0.5,
+            "z_source": 2.0,
+            "z_source_convention": 2.0,
+            "point_source_model_list": ["SOURCE_POSITION"] * len(redshift_list),
+            "point_source_redshift_list": redshift_list,
+        }
+        td_cosmo = TDCosmography(z_lens=0.5, z_source=1.0, kwargs_model=kwargs_model)
+        dt = td_cosmo.time_delays(kwargs_lens, kwargs_ps)
+
+        lens_model = LensModel(
+            ["SIS"], z_lens=0.5, z_source=1.0, z_source_convention=2.0
+        )
+        x_image, y_image = LensEquationSolver(lens_model).image_position_from_source(
+            0.103, 0.047, kwargs_lens
+        )
+        assert len(dt) == len(x_image) == 2
+        dt_expected = lens_model.arrival_time(x_image, y_image, kwargs_lens)
+        npt.assert_allclose(dt[1] - dt[0], dt_expected[1] - dt_expected[0], rtol=1e-5)
+
     def test_cosmo_inference(self):
         # set up a cosmology
         # compute image postions

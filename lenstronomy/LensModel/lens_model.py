@@ -10,6 +10,8 @@ from lenstronomy.Cosmo.lens_cosmo import LensCosmo
 from lenstronomy.Util import constants as const
 from lenstronomy.Util.cosmo_util import get_astropy_cosmology
 from astropy.cosmology import default_cosmology
+from contextlib import contextmanager
+import copy
 import warnings
 
 __all__ = ["LensModel"]
@@ -617,10 +619,20 @@ class LensModel(object):
                     "MultiPlaneDecoupled lens model does not support change in source redshift"
                 )
             else:
-                # TODO: is it possible to not re-initialize it for performance improvements?
                 kwargs_lens_class = self.lens_model.kwargs_class
-                kwargs_lens_class["z_source"] = z_source
-                self.lens_model = MultiPlane(**kwargs_lens_class)
+                if (
+                    kwargs_lens_class["cosmo_interp"]
+                    and max(z_source, self.lens_model.z_source)
+                    > self.lens_model.z_source_convention
+                ):
+                    # the interpolation of the distances depends on this redshift
+                    self.lens_model = MultiPlane(
+                        **{**kwargs_lens_class, "z_source": z_source}
+                    )
+                else:
+                    # keeps the distances of the deflectors, which are updated when the
+                    # cosmology or the distance ratios are sampled
+                    self.lens_model.update_source_redshift(z_source)
         else:
             if self._los_effects is True:
                 raise NotImplementedError(
@@ -641,6 +653,26 @@ class LensModel(object):
                 )
                 self._ddt_scaling = ddt_scaling
         self.z_source = z_source
+
+    @contextmanager
+    def temporary_source_redshift(self, z_source):
+        """Changes the source redshift within a "with" statement and restores the
+        previous one afterwards. This is for calculations that share the instance with
+        others at a different source redshift.
+
+        :param z_source: source redshift, or None to not change it
+        """
+        if z_source is None or z_source == self.z_source:
+            yield
+            return
+        attributes = self.__dict__.copy()
+        # change a copy, which shares the deflectors and the distances between them
+        self.lens_model = copy.copy(self.lens_model)
+        try:
+            self.change_source_redshift(z_source)
+            yield
+        finally:
+            self.__dict__.update(attributes)
 
     def update_cosmology(self, cosmo):
         """

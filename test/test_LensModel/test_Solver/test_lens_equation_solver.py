@@ -587,6 +587,28 @@ class TestLensEquationSolver(object):
                 x=0, y=0, kwargs_lens=kwargs_lens
             )
 
+    @pytest.mark.parametrize("multi_plane", [False, True])
+    def test_no_candidates(self, multi_plane):
+        """Without candidates for images, the lens model does not keep the parameters
+        that the solver used."""
+        kwargs_model = {"lens_model_list": ["NIE"]}
+        if multi_plane:
+            kwargs_model.update(
+                {"multi_plane": True, "lens_redshift_list": [0.5], "z_source": 1.5}
+            )
+        lens_model = LensModel(**kwargs_model)
+        kwargs_lens = [{"theta_E": 0.3, "e1": 0.1, "e2": 0.0, "s_scale": 0.5}]
+        x, y = LensEquationSolver(lens_model).image_position_from_source(
+            0, 20, kwargs_lens, min_distance=0.1, search_window=5
+        )
+        assert len(x) == 0
+
+        kwargs_lens = [{"theta_E": 1.0, "e1": 0.1, "e2": 0.0, "s_scale": 0.1}]
+        npt.assert_array_equal(
+            lens_model.ray_shooting(1.5, 0.2, kwargs_lens),
+            LensModel(**kwargs_model).ray_shooting(1.5, 0.2, kwargs_lens),
+        )
+
     def test_analytical_lens_model_supported(self):
         from lenstronomy.LensModel.Solver.lens_equation_solver import (
             analytical_lens_model_support,

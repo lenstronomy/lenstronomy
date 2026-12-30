@@ -202,22 +202,21 @@ class LensEquationSolver(object):
             lambda_mst = (
                 1 - kappa
             )  # a mass sheet that compensates the convergence field
+            # removing of kwargs_lens of "CONVERGENCE" profile
+            kwargs_lens_.pop(index_convergence)
+            lens_model_list.pop(index_convergence)
             # source position mapping (the deflection of the sheet is kappa * (x - ra0))
             x_ = (x - kappa * ra0) / lambda_mst
             y_ = (y - kappa * dec0) / lambda_mst
             # lens mapping
             # power-law scaling with mst
             # alpha = theta_E * (r2 / theta_E**2) ** (1 - gamma / 2.0)
-            gamma = kwargs_lens[0]["gamma"] if "gamma" in kwargs_lens[0] else 2
+            gamma = kwargs_lens_[0].get("gamma", 2)
 
             kwargs_lens_[0]["theta_E"] /= lambda_mst ** (1.0 / (gamma - 1))
             if "SHEAR" in lens_model_list:
                 kwargs_lens_[1]["gamma1"] /= lambda_mst
                 kwargs_lens_[1]["gamma2"] /= lambda_mst
-
-            # removing of kwargs_lens of "CONVERGENCE" profile
-            kwargs_lens_.pop(index_convergence)
-            lens_model_list.pop(index_convergence)
         else:
             kwargs_lens_ = copy.deepcopy(kwargs_lens)
             x_, y_ = x, y
@@ -229,7 +228,7 @@ class LensEquationSolver(object):
 
         # re-scale solutions if source redshift has changed (i.e. alpha_scaling != 1)
 
-        gamma = kwargs_lens[0]["gamma"] if "gamma" in kwargs_lens[0] else 2
+        gamma = kwargs_lens_[0].get("gamma", 2)
         kwargs_lens_[0]["theta_E"] *= alpha_scaling ** (1.0 / (gamma - 1))
         if "SHEAR" in lens_model_list:
             kwargs_lens_[1]["gamma1"] *= alpha_scaling

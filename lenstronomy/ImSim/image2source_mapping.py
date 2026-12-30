@@ -62,6 +62,10 @@ class Image2SourceMapping(object):
                     )
                 )
 
+        else:
+            # not an attribute of the LensModel of JAXtronomy
+            self._cosmology_sampling = getattr(lens_model, "cosmology_sampling", False)
+
         self._deflection_scaling_list = source_model.deflection_scaling_list
         self._multi_source_plane = True
 
@@ -244,8 +248,12 @@ class Image2SourceMapping(object):
         return x_source, y_source
 
     def update_distances(self, kwargs_special):
-        """Updates the distances for the multi-lens-plane case if
-        distance_ratio_sampling or cosmology_sampling is True."""
+        """Updates the distances if distance_ratio_sampling or cosmology_sampling is
+        True.
+
+        :param kwargs_special: keyword arguments of the sampled distance ratios or
+            cosmology. In single-lens-plane mode, None keeps the current cosmology.
+        """
         if self._distance_ratio_sampling:
             self.multi_plane_organizer.update_lens_T_lists(
                 self._lens_model, kwargs_special
@@ -255,10 +263,17 @@ class Image2SourceMapping(object):
             )
 
         if self._cosmology_sampling:
-            cosmo = get_astropy_cosmology(
-                self._lens_model.lens_model.cosmology_model, kwargs_special
-            )
-            self.set_background_cosmo(cosmo)
+            if self._multi_lens_plane:
+                cosmo = get_astropy_cosmology(
+                    self._lens_model.lens_model.cosmology_model, kwargs_special
+                )
+                self.set_background_cosmo(cosmo)
+            elif kwargs_special is not None:
+                # changes the scaling of the deflection angles to the source redshift
+                cosmo = get_astropy_cosmology(
+                    self._lens_model.cosmology_model, kwargs_special
+                )
+                self._lens_model.update_cosmology(cosmo)
 
     def image_flux_joint(
         self, x, y, kwargs_lens, kwargs_source, kwargs_special=None, k=None

@@ -271,11 +271,14 @@ class PointSource(object):
         """
         x_image_list = []
         y_image_list = []
-        if width_search_factor != 1 and hasattr(
-            self._kwargs_lens_eqn_solver, "search_window"
-        ):
+        if width_search_factor != 1 and "search_window" in self._kwargs_lens_eqn_solver:
             kwargs_lens_eqn_solver = copy.deepcopy(self._kwargs_lens_eqn_solver)
-            kwargs_lens_eqn_solver["search_window"] *= width_search_factor
+            # add the same number of grid points on each side, such that the points of
+            # the original search grid stay the same (0.1 is the default of the solver)
+            min_distance = kwargs_lens_eqn_solver.get("min_distance", 0.1)
+            num_pix = round(kwargs_lens_eqn_solver["search_window"] / min_distance)
+            num_pix += 2 * round(num_pix * (width_search_factor - 1) / 2)
+            kwargs_lens_eqn_solver["search_window"] = num_pix * min_distance
         else:
             kwargs_lens_eqn_solver = self._kwargs_lens_eqn_solver
         for i, model in enumerate(self._point_source_list):

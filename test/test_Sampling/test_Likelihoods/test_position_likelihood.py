@@ -210,6 +210,26 @@ class TestPositionLikelihood(object):
         bool = likelihood.check_additional_images(kwargs_ps, self._kwargs_lens)
         assert bool is True
 
+    def test_check_additional_images_complete(self):
+        # the wider search does not find a spurious image at the center of the lens
+        lens_model = LensModel(["SIE"])
+        kwargs_lens = [
+            {"theta_E": 1, "e1": 0.1, "e2": 0.05, "center_x": 0, "center_y": 0}
+        ]
+        kwargs_solver = {"search_window": 3, "min_distance": 0.1}
+        x_image, y_image = PointSource(
+            ["SOURCE_POSITION"], lens_model, kwargs_lens_eqn_solver=kwargs_solver
+        ).image_position([{"ra_source": 0.05, "dec_source": 0.03}], kwargs_lens)
+        assert len(x_image[0]) == 4
+        likelihood = PositionLikelihood(
+            PointSource(
+                ["LENSED_POSITION"], lens_model, kwargs_lens_eqn_solver=kwargs_solver
+            ),
+            force_no_add_image=True,
+        )
+        kwargs_ps = [{"ra_image": x_image[0], "dec_image": y_image[0]}]
+        assert not likelihood.check_additional_images(kwargs_ps, kwargs_lens)
+
     def test_solver_penalty(self):
         kwargs_ps = [{"ra_image": self._x_pos, "dec_image": self._y_pos}]
         logL = self.likelihood.source_position_likelihood(

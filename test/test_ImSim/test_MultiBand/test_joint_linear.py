@@ -188,5 +188,31 @@ class TestJointLinear(object):
             de_lens.marginalization_new = original_marginalization_new
 
 
+def test_negative_amplitudes():
+    kwargs_data = sim_util.data_configure_simple(30, 0.1, 100, 0.1)
+    kwargs_light = [{"sigma": 0.3, "center_x": 0, "center_y": 0}]
+    image_model = ImageModel(
+        ImageData(**kwargs_data),
+        PSF("NONE"),
+        lens_light_model_class=LightModel(["GAUSSIAN"]),
+    )
+    kwargs_data["image_data"] = image_model.image(
+        kwargs_lens_light=[{"amp": -30, **kwargs_light[0]}]
+    )
+    joint_linear = JointLinear(
+        [[kwargs_data, {"psf_type": "NONE"}, {}]] * 2,
+        {"lens_light_model_list": ["GAUSSIAN"]},
+    )
+    logL = []
+    for check_positive_flux in [False, True]:
+        kwargs_lens_light = [{"amp": 1, **kwargs_light[0]}]
+        logL_i, _ = joint_linear.likelihood_data_given_model(
+            [], [], kwargs_lens_light, [], check_positive_flux=check_positive_flux
+        )
+        logL.append(logL_i)
+        npt.assert_allclose(kwargs_lens_light[0]["amp"], -30)
+    npt.assert_allclose(logL, [0, -(10**5)], atol=1e-8)
+
+
 if __name__ == "__main__":
     pytest.main()

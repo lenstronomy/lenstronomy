@@ -871,5 +871,23 @@ class TestRaise(unittest.TestCase):
             )
 
 
+def test_hessian_z1z2_off_diagonal():
+    # one deflector between z1 and z2
+    kwargs = [{"theta_E": 1.0, "e1": 0.1, "e2": 0.2, "center_x": 0.1, "center_y": 0}]
+    z_d, z1, z2, z_s = 0.8, 0.4, 1.5, 2.0
+    lens_model = LensModel(
+        ["SIE"], lens_redshift_list=[z_d], z_source=z_s, multi_plane=True
+    )
+    bkg = lens_model.lens_model.multi_plane_base._cosmo_bkg
+    factor = (
+        (bkg.d_xy(0, z_s) / bkg.d_xy(z_d, z_s))
+        * (bkg.T_xy(z1, z_d) / bkg.T_xy(0, z_d))
+        * (bkg.T_xy(z_d, z2) / bkg.T_xy(z1, z2))
+    )
+    hessian = lens_model.hessian_z1z2(z1, z2, 0.5, -0.8, kwargs)
+    hessian_sie = np.array(LensModel(["SIE"]).hessian(0.5, -0.8, kwargs))
+    npt.assert_allclose(hessian, hessian_sie * factor, atol=1e-6)
+
+
 if __name__ == "__main__":
     pytest.main("-k TestLensModel")

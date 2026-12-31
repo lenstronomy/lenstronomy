@@ -156,5 +156,12 @@ class TestRaise(unittest.TestCase):
             SinglePlane(lens_model_list=["PEMD", "SPEMD"])
 
 
+def test_alpha_scaling_of_single_lens():
+    lens_model = SinglePlane(["SIS"], alpha_scaling=0.5)
+    kwargs = [{"theta_E": 1.0, "center_x": 0, "center_y": 0}]
+    for func in [lens_model.potential, lens_model.alpha, lens_model.hessian]:
+        npt.assert_allclose(func(1.0, 0.5, kwargs, k=0), func(1.0, 0.5, kwargs))
+
+
 if __name__ == "__main__":
     pytest.main("-k TestLensModel")

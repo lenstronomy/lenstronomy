@@ -91,7 +91,8 @@ class SinglePlane(ProfileListBase):
 
         # NOTE: jax arrays are converted back into regular numpy arrays in cases where use_jax is True.
         if isinstance(k, int):
-            return np.asarray(self.func_list[k].function(x, y, **kwargs[k]))
+            potential = np.asarray(self.func_list[k].function(x, y, **kwargs[k]))
+            return potential * self._alpha_scaling
         bool_list = self._bool_list(k)
         potential = np.zeros_like(x)
         for i, func in enumerate(self.func_list):
@@ -116,7 +117,10 @@ class SinglePlane(ProfileListBase):
         # NOTE: jax arrays are converted back into regular numpy arrays in cases where use_jax is True.
         if isinstance(k, int):
             f_x, f_y = self.func_list[k].derivatives(x, y, **kwargs[k])
-            return np.asarray(f_x), np.asarray(f_y)
+            return (
+                np.asarray(f_x) * self._alpha_scaling,
+                np.asarray(f_y) * self._alpha_scaling,
+            )
         bool_list = self._bool_list(k)
         f_x, f_y = np.zeros_like(x), np.zeros_like(x)
         for i, func in enumerate(self.func_list):
@@ -149,10 +153,10 @@ class SinglePlane(ProfileListBase):
         if isinstance(k, int):
             f_xx, f_xy, f_yx, f_yy = self.func_list[k].hessian(x, y, **kwargs[k])
             return (
-                np.asarray(f_xx),
-                np.asarray(f_xy),
-                np.asarray(f_yx),
-                np.asarray(f_yy),
+                np.asarray(f_xx) * self._alpha_scaling,
+                np.asarray(f_xy) * self._alpha_scaling,
+                np.asarray(f_yx) * self._alpha_scaling,
+                np.asarray(f_yy) * self._alpha_scaling,
             )
 
         bool_list = self._bool_list(k)

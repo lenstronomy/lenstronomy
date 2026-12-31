@@ -2051,5 +2051,82 @@ class TestRiseJAMPyModelingSettings(object):
             )
 
 
+def test_mge_light_of_selected_profiles():
+    kwargs_light = [
+        {"amp": 1, "Rs": 0.3, "center_x": 0, "center_y": 0},
+        {"amp": 1, "R_sersic": 2, "n_sersic": 2, "center_x": 0, "center_y": 0},
+    ]
+
+    def mge(light_model_list, kwargs_lens_light, model_bool):
+        kinematics = KinematicsAPI(
+            z_lens=0.5,
+            z_source=1.5,
+            kwargs_model={
+                "lens_model_list": ["SIS"],
+                "lens_light_model_list": light_model_list,
+            },
+            kwargs_aperture={},
+            kwargs_seeing={},
+            anisotropy_model="const",
+            kinematics_backend="galkin",
+        )
+        _, kwargs_mge = kinematics.kinematic_light_profile(
+            kwargs_lens_light, r_eff=1, MGE_fit=True, model_kinematics_bool=model_bool
+        )
+        return kwargs_mge[0]
+
+    selected = mge(["HERNQUIST", "SERSIC"], kwargs_light, [False, True])
+    single = mge(["SERSIC"], kwargs_light[1:], None)
+    npt.assert_allclose(selected["amp"], single["amp"])
+    npt.assert_allclose(selected["sigma"], single["sigma"])
+
+
+def test_interpol_scaled_center_shift():
+    from lenstronomy.LensModel.lens_model import LensModel
+
+    grid = np.linspace(-2, 2, 41)
+    xx, yy = np.meshgrid(grid, grid)
+    lm_nie = LensModel(["NIE"])
+    kw_nie = [
+        {
+            "theta_E": 1.0,
+            "e1": 0.0,
+            "e2": 0.0,
+            "s_scale": 0.2,
+            "center_x": 0.305,
+            "center_y": -0.205,
+        }
+    ]
+    f_ = lm_nie.potential(xx, yy, kw_nie)
+    f_x, f_y = lm_nie.alpha(xx, yy, kw_nie)
+    f_xx, f_xy, _, f_yy = lm_nie.hessian(xx, yy, kw_nie)
+    kw_interp = {
+        "grid_interp_x": grid.copy(),
+        "grid_interp_y": grid.copy(),
+        "f_": f_,
+        "f_x": f_x,
+        "f_y": f_y,
+        "f_xx": f_xx,
+        "f_yy": f_yy,
+        "f_xy": f_xy,
+        "scale_factor": 1.0,
+    }
+    kin = KinematicsAPI(
+        z_lens=0.5,
+        z_source=1.5,
+        kwargs_model={
+            "lens_model_list": ["INTERPOL_SCALED"],
+            "lens_light_model_list": ["HERNQUIST"],
+        },
+        kwargs_aperture={},
+        kwargs_seeing={},
+        anisotropy_model="const",
+        kinematics_backend="galkin",
+    )
+    _, kw_out = kin.kinematic_lens_profiles([kw_interp], MGE_fit=False)
+    npt.assert_allclose(kw_out[0]["grid_interp_x"], grid - 0.305, atol=0.05)
+    npt.assert_allclose(kw_out[0]["grid_interp_y"], grid + 0.205, atol=0.05)
+
+
 if __name__ == "__main__":
     pytest.main()

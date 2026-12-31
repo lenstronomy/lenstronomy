@@ -558,7 +558,7 @@ class KinematicsAPI(object):
                     self._black_hole_mass += self.lensCosmo.mass_in_theta_E(theta_E_i)
                     continue
                 mass_profile_list.append(lens_model)
-                if lens_model in ["INTERPOL", "INTERPOL_SCLAED"]:
+                if lens_model in ["INTERPOL", "INTERPOL_SCALED"]:
                     center_x_i, center_y_i = self._lensMassProfile.convergence_peak(
                         kwargs_lens,
                         model_bool_list=i,
@@ -789,6 +789,11 @@ class KinematicsAPI(object):
                 kwargs_light.append(kwargs_lens_light_i)
 
         if MGE_fit is True:
+            kwargs_lens_light = [
+                kwargs
+                for i, kwargs in enumerate(kwargs_lens_light)
+                if model_kinematics_bool[i] is True
+            ]
             MGE_light_fitter = MGELight(light_profile_list, kwargs_mge)
             amps, sigmas = MGE_light_fitter.mge_fit(kwargs_lens_light, r_eff)
             kwargs_light = [{"amp": amps, "sigma": sigmas}]

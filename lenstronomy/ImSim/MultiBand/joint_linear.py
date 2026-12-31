@@ -71,12 +71,19 @@ class JointLinear(MultiLinear):
             kwargs_extinction,
             kwargs_special,
         )
-        C_D_response, model_error_list = self.error_response(kwargs_lens, kwargs_ps)
+        C_D_response, model_error_list = self.error_response(
+            kwargs_lens, kwargs_ps, kwargs_special=kwargs_special
+        )
         d = self.data_response
         param, cov_param, wls_model = de_lens.get_param_WLS(
             A.T, 1 / C_D_response, d, inv_bool=inv_bool
         )
         wls_list = self._array2image_list(wls_model)
+        # all bands share the same linear parameters
+        if self._num_bands > 0:
+            self.update_linear_kwargs(
+                param, 0, kwargs_lens, kwargs_source, kwargs_lens_light, kwargs_ps
+            )
         return wls_list, model_error_list, cov_param, param
 
     def linear_response_matrix(

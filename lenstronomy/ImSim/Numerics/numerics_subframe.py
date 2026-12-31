@@ -178,8 +178,9 @@ class NumericsSubFrame(PointSourceRendering):
             transform_pix2angle = pixel_grid.transform_pix2angle
             nx_sub = self._x_max_sub - self._x_min_sub + 1
             ny_sub = self._y_max_sub - self._y_min_sub + 1
+            # the first image axis (x_min_sub) is the y-coordinate of the pixels
             ra_at_xy_0_sub, dec_at_xy_0_sub = pixel_grid.map_pix2coord(
-                self._x_min_sub, self._y_min_sub
+                self._y_min_sub, self._x_min_sub
             )
             pixel_grid_sub = PixelGrid(
                 nx=nx_sub,

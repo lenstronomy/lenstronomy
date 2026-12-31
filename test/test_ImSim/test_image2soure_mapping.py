@@ -462,5 +462,39 @@ def test_image_flux_joint_k_unsorted_redshifts():
     npt.assert_allclose(flux([3.0, 1.0], k=0), flux([3.0]))
 
 
+def test_image_flux_joint_k_list():
+    kwargs_lens = [{"theta_E": 1.0, "center_x": 0, "center_y": 0}]
+    gaussian = {"amp": 1, "sigma": 0.3, "center_x": 0.1, "center_y": 0}
+    x, y = np.array([1.2, 0.9]), np.array([0.1, 0.3])
+
+    # single lens plane with deflection_scaling_list
+    lens_sp = LensModel(["SIS"])
+    light_sp = LightModel(["GAUSSIAN", "GAUSSIAN"], deflection_scaling_list=[1.0, 0.5])
+    map_sp = Image2SourceMapping(lens_sp, light_sp)
+    npt.assert_allclose(
+        map_sp.image_flux_joint(x, y, kwargs_lens, [gaussian, gaussian], k=[0, 1]),
+        map_sp.image_flux_joint(x, y, kwargs_lens, [gaussian, gaussian]),
+    )
+    npt.assert_allclose(
+        map_sp.image_flux_joint(x, y, kwargs_lens, [gaussian, gaussian], k=[1]),
+        map_sp.image_flux_joint(x, y, kwargs_lens, [gaussian, gaussian], k=1),
+    )
+
+    # multi-lens plane with source_redshift_list
+    lens_mp = LensModel(
+        ["SIS"], lens_redshift_list=[0.5], z_source=3.0, multi_plane=True
+    )
+    light_mp = LightModel(["GAUSSIAN", "GAUSSIAN"], source_redshift_list=[3.0, 1.0])
+    map_mp = Image2SourceMapping(lens_mp, light_mp)
+    npt.assert_allclose(
+        map_mp.image_flux_joint(x, y, kwargs_lens, [gaussian, gaussian], k=[0, 1]),
+        map_mp.image_flux_joint(x, y, kwargs_lens, [gaussian, gaussian]),
+    )
+    npt.assert_allclose(
+        map_mp.image_flux_joint(x, y, kwargs_lens, [gaussian, gaussian], k=[1]),
+        map_mp.image_flux_joint(x, y, kwargs_lens, [gaussian, gaussian], k=1),
+    )
+
+
 if __name__ == "__main__":
     pytest.main()

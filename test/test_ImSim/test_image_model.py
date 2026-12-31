@@ -581,5 +581,52 @@ def test_cosmology_sampling(multi_plane, z_source, point_source_redshift):
     )
 
 
+class TestPointSourceImage(object):
+    def setup_method(self):
+        self.kwargs_data = sim_util.data_configure_simple(30, 0.1, 100, 0.1)
+        self.kwargs_light = [
+            {"amp": 10.0, "sigma": 0.3, "center_x": 0.5, "center_y": 0}
+        ]
+        self.kwargs_ps = [
+            {"ra_image": [-0.8], "dec_image": [-0.8], "point_amp": [3.0]},
+            {"ra_image": [0.8], "dec_image": [0.8], "point_amp": [2.0]},
+        ]
+
+    def image_model(self, kwargs_data, **kwargs_psf):
+        return ImageLinearFit(
+            ImageData(**kwargs_data),
+            PSF(**kwargs_psf),
+            lens_light_model_class=LightModel(["GAUSSIAN"]),
+            point_source_class=PointSource(["UNLENSED", "UNLENSED"]),
+        )
+
+    def test_psf_variance_map_with_offsets(self):
+        kernel = np.ones((3, 3)) / 9
+        self.kwargs_data["image_data"] = np.ones((30, 30))
+        image_model = self.image_model(
+            self.kwargs_data,
+            psf_type="PIXEL",
+            kernel_point_source=kernel,
+            psf_variance_map=kernel,
+        )
+        offsets = {
+            "delta_x_image": np.array([0, 0.3]),
+            "delta_y_image": np.array([0, 0.1]),
+        }
+        error_map = image_model._error_map_psf([], self.kwargs_ps, offsets)
+        self.kwargs_ps[1].update({"ra_image": [1.1], "dec_image": [0.9]})
+        npt.assert_allclose(error_map, image_model._error_map_psf([], self.kwargs_ps))
+
+    def test_update_data(self):
+        image_model = self.image_model(self.kwargs_data)
+        self.kwargs_data["ra_at_xy_0"] -= 0.7
+        image_model.update_data(ImageData(**self.kwargs_data))
+        kwargs = {"kwargs_lens_light": self.kwargs_light, "kwargs_ps": self.kwargs_ps}
+        npt.assert_allclose(
+            image_model.image(**kwargs),
+            self.image_model(self.kwargs_data).image(**kwargs),
+        )
+
+
 if __name__ == "__main__":
     pytest.main()

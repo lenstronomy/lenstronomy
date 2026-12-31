@@ -652,5 +652,32 @@ def test_flux_evaluate_indexes_off_diagonal():
     npt.assert_allclose(images[1], images[0] * flux_evaluate_indexes)
 
 
+def test_flux_evaluate_indexes_adaptive():
+    kwargs_data = sim_util.data_configure_simple(40, 0.1)
+    pixel_grid = PixelGrid(
+        nx=40,
+        ny=40,
+        transform_pix2angle=kwargs_data["transform_pix2angle"],
+        ra_at_xy_0=kwargs_data["ra_at_xy_0"],
+        dec_at_xy_0=kwargs_data["dec_at_xy_0"],
+    )
+    flux_evaluate_indexes = np.zeros((40, 40), dtype=bool)
+    flux_evaluate_indexes[8:24, 20:36] = True
+    images = []
+    for indexes in [None, flux_evaluate_indexes]:
+        numerics = NumericsSubFrame(
+            pixel_grid=pixel_grid,
+            psf=PSF("NONE"),
+            compute_mode="adaptive",
+            supersampling_factor=2,
+            supersampled_indexes=np.ones((40, 40), dtype=bool),
+            flux_evaluate_indexes=indexes,
+        )
+        x, y = numerics.coordinates_evaluate
+        flux = np.exp(-((x - 0.9) ** 2) - (y + 0.4) ** 2)
+        images.append(numerics.re_size_convolve(flux))
+    npt.assert_allclose(images[1], images[0] * flux_evaluate_indexes)
+
+
 if __name__ == "__main__":
     pytest.main()

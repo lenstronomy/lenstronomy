@@ -425,17 +425,12 @@ class PointSource(object):
                 if self._fixed_magnification_list[i]:
                     ra_pos.append(list(x_pos))
                     dec_pos.append(list(y_pos))
-                    if with_amp:
-                        mag = self.image_amplitude(kwargs_ps, kwargs_lens, k=i)[0]
-                    else:
-                        with self._lens_model.temporary_source_redshift(
-                            self._redshift_list[i]
-                        ):
-                            mag = self._lens_model.magnification(
-                                x_pos, y_pos, kwargs_lens
-                            )
-                        mag = np.abs(mag)
-                    amp.append(list(mag))
+                    kwargs = kwargs_ps
+                    if not with_amp:
+                        kwargs = [
+                            {**kwargs_i, "source_amp": 1} for kwargs_i in kwargs_ps
+                        ]
+                    amp.append(list(self.image_amplitude(kwargs, kwargs_lens, k=i)[0]))
                 else:
                     if with_amp:
                         mag = self.image_amplitude(kwargs_ps, kwargs_lens, k=i)[0]

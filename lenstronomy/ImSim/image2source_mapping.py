@@ -277,13 +277,14 @@ class Image2SourceMapping(object):
             )
         else:
             flux = np.zeros_like(x)
+            bool_list = self._light_model._bool_list(k=k)
             if self._multi_lens_plane is False:
                 x_alpha, y_alpha = self._lens_model.alpha(x, y, kwargs_lens)
                 for i in range(len(self._deflection_scaling_list)):
                     scale_factor = self._deflection_scaling_list[i]
                     x_source = x - x_alpha * scale_factor
                     y_source = y - y_alpha * scale_factor
-                    if k is None or k == i:
+                    if bool_list[i]:
                         flux += self._light_model.surface_brightness(
                             x_source, y_source, kwargs_source, k=i
                         )
@@ -317,7 +318,7 @@ class Image2SourceMapping(object):
                             T_z_stop=self._T0z_list[index_source],
                         )
 
-                    if k is None or k == index_source:
+                    if bool_list[index_source]:
                         flux += self._light_model.surface_brightness(
                             x_source, y_source, kwargs_source, k=index_source
                         )

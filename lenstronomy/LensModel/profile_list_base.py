@@ -111,6 +111,7 @@ _SUPPORTED_MODELS = [
 # interpolated. This list does not need to include profiles with different initialization settings,
 # e.g. GNFW, since that is handled automatically in _load_model_instances()
 DYNAMIC_PROFILES = [
+    "BPL",
     "CHAMELEON",
     "CTNFW_GAUSS_DEC",
     "DOUBLE_CHAMELEON",

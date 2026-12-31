@@ -558,7 +558,7 @@ class KinematicsAPI(object):
                     self._black_hole_mass += self.lensCosmo.mass_in_theta_E(theta_E_i)
                     continue
                 mass_profile_list.append(lens_model)
-                if lens_model in ["INTERPOL", "INTERPOL_SCLAED"]:
+                if lens_model in ["INTERPOL", "INTERPOL_SCALED"]:
                     center_x_i, center_y_i = self._lensMassProfile.convergence_peak(
                         kwargs_lens,
                         model_bool_list=i,

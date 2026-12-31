@@ -475,6 +475,54 @@ def test_lens_model_redshift_unchanged(multi_plane, model, fixed_magnification):
     assert lens_model.z_source == 2.0
 
 
+def test_linear_response_set_mag_pert_and_k_list():
+    # mag_pert for SOURCE_POSITION with fixed_magnification=True
+    lens_model = LensModel(["SIE"])
+    kwargs_lens = [
+        {"theta_E": 1.0, "e1": 0.1, "e2": 0.05, "center_x": 0, "center_y": 0}
+    ]
+    point_source = PointSource(
+        ["SOURCE_POSITION"],
+        lens_model=lens_model,
+        fixed_magnification_list=[True],
+    )
+    kwargs_ps = [
+        {
+            "ra_source": 0.03,
+            "dec_source": 0.05,
+            "source_amp": 1.0,
+            "mag_pert": [1.0, 2.0, 1.0, 1.0],
+        }
+    ]
+    amp = point_source.image_amplitude(kwargs_ps, kwargs_lens)
+    _, _, response, n = point_source.linear_response_set(kwargs_ps, kwargs_lens)
+    assert n == 1
+    npt.assert_allclose(response[0], amp[0])
+
+    # k_list (index_lens_model_list / point_source_frame_list) for LENSED_POSITION
+    lens_model_2 = LensModel(["SIS", "SIS"])
+    kwargs_lens_2 = [
+        {"theta_E": 1.0, "center_x": 0, "center_y": 0},
+        {"theta_E": 0.4, "center_x": 0.3, "center_y": -0.2},
+    ]
+    point_source_2 = PointSource(
+        ["LENSED_POSITION"],
+        lens_model=lens_model_2,
+        fixed_magnification_list=[True],
+        index_lens_model_list=[[0], [0, 1]],
+        point_source_frame_list=[[0, 1]],
+    )
+    kwargs_ps_2 = [
+        {"ra_image": [1.2, -0.9], "dec_image": [0.1, -0.2], "source_amp": 1.0}
+    ]
+    amp_2 = point_source_2.image_amplitude(kwargs_ps_2, kwargs_lens_2)
+    _, _, response_2, n_2 = point_source_2.linear_response_set(
+        kwargs_ps_2, kwargs_lens_2
+    )
+    assert n_2 == 1
+    npt.assert_allclose(response_2[0], amp_2[0])
+
+
 class TestRaise(unittest.TestCase):
     def test_raise(self):
         with self.assertRaises(ValueError):

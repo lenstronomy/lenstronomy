@@ -848,13 +848,10 @@ class ImageModel(object):
         if self._psf_error_map is True:
             for k, bool_ in enumerate(self._psf_error_map_bool_list):
                 if bool_ is True:
-                    ra_pos, dec_pos, _ = self.PointSource.point_source_list(
-                        kwargs_ps, kwargs_lens=kwargs_lens, k=k, with_amp=False
+                    ra_pos, dec_pos = self._displaced_point_source_positions(
+                        kwargs_ps, kwargs_lens, kwargs_special, k
                     )
                     if len(ra_pos) > 0:
-                        ra_pos, dec_pos = self._displace_astrometry(
-                            ra_pos, dec_pos, kwargs_special=kwargs_special
-                        )
                         error_map += self.ImageNumerics.psf_variance_map(
                             ra_pos,
                             dec_pos,
@@ -863,6 +860,29 @@ class ImageModel(object):
                             fix_psf_variance_map=False,
                         )
         return error_map
+
+    def _displaced_point_source_positions(
+        self, kwargs_ps, kwargs_lens, kwargs_special, k
+    ):
+        """Displaced image positions of the k'th point source model.
+
+        The offsets in kwargs_special are sorted by the images of all the point sources.
+
+        :param kwargs_ps: point source keyword arguments
+        :param kwargs_lens: lens model keyword arguments
+        :param kwargs_special: special keyword arguments
+        :param k: index of point source model
+        :return: ra positions, dec positions
+        """
+        ra_list, dec_list = self.PointSource.image_position(kwargs_ps, kwargs_lens)
+        ra_pos, dec_pos = self._displace_astrometry(
+            np.concatenate(ra_list),
+            np.concatenate(dec_list),
+            kwargs_special=kwargs_special,
+        )
+        start = sum(len(ra) for ra in ra_list[:k])
+        stop = start + len(ra_list[k])
+        return ra_pos[start:stop], dec_pos[start:stop]
 
     @staticmethod
     def _displace_astrometry(x_pos, y_pos, kwargs_special=None):

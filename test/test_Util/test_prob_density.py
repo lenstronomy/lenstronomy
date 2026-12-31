@@ -32,6 +32,13 @@ class TestSkewGaussian(object):
         y = self.skewGassian.pdf_skew(x, mu=1, sigma=1, skw=-0.5)
         assert y == 0.39834240320473779
 
+    def test_pdf_skew_zero(self):
+        mu, sigma = 1.5, 2.0
+        x = np.array([-0.5, 1.5, 3.5])
+        expected = np.exp(-0.5 * ((x - mu) / sigma) ** 2) / (sigma * np.sqrt(2 * np.pi))
+        y = self.skewGassian.pdf_skew(x, mu=mu, sigma=sigma, skw=0.0)
+        npt.assert_allclose(y, expected, rtol=1e-14)
+
 
 class TestKDE1D(object):
     def setup_method(self):

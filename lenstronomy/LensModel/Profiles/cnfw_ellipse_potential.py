@@ -40,7 +40,7 @@ class CNFWEllipsePotential(LensProfileBase):
 
     def __init__(self):
         self.cnfw = CNFW()
-        self._diff = 0.0000000001
+        self._diff = 0.000001
         super(CNFWEllipsePotential, self).__init__()
 
     def function(self, x, y, Rs, alpha_Rs, r_core, e1, e2, center_x=0, center_y=0):
@@ -79,7 +79,7 @@ class CNFWEllipsePotential(LensProfileBase):
 
     def hessian(self, x, y, Rs, alpha_Rs, r_core, e1, e2, center_x=0, center_y=0):
         """Returns Hessian matrix of function d^2f/dx^2, d^f/dy^2, d^2/dxdy."""
-        diff = 0.0000001
+        diff = self._diff
         alpha_ra_dx, alpha_dec_dx = self.derivatives(
             x + diff, y, Rs, alpha_Rs, r_core, e1, e2, center_x, center_y
         )

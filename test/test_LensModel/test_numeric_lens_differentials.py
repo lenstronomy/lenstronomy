@@ -997,6 +997,7 @@ def test_gnfw_ellipse_gauss_dec_precision():
     [
         ("NFW_ELLIPSE_POTENTIAL", {"alpha_Rs": 1.0}),
         ("TNFW_ELLIPSE_POTENTIAL", {"alpha_Rs": 1.0, "r_trunc": 8.0}),
+        ("CNFW_ELLIPSE_POTENTIAL", {"alpha_Rs": 1.0, "r_core": 0.5}),
         ("HERNQUIST_ELLIPSE_POTENTIAL", {"sigma0": 1.0}),
     ],
 )
@@ -1015,3 +1016,16 @@ def test_elliptical_potential_round_off(lens_model, kwargs):
         lens_model.hessian(x, y, kwargs, diff=1e-4),
         atol=5e-6,
     )
+
+
+def test_cnfw_ellipse_potential_uses_diff():
+    from lenstronomy.LensModel.Profiles.cnfw_ellipse_potential import (
+        CNFWEllipsePotential,
+    )
+
+    profile = CNFWEllipsePotential()
+    assert profile._diff == 1e-6
+    h_default = np.array(profile.hessian(1.0, 0.5, 5.0, 1.0, 0.5, 0.1, -0.07))
+    profile._diff = 0.1
+    h_large = np.array(profile.hessian(1.0, 0.5, 5.0, 1.0, 0.5, 0.1, -0.07))
+    assert np.max(np.abs(h_default - h_large)) > 1e-4

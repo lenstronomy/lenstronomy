@@ -789,6 +789,11 @@ class KinematicsAPI(object):
                 kwargs_light.append(kwargs_lens_light_i)
 
         if MGE_fit is True:
+            kwargs_lens_light = [
+                kwargs
+                for i, kwargs in enumerate(kwargs_lens_light)
+                if model_kinematics_bool[i] is True
+            ]
             MGE_light_fitter = MGELight(light_profile_list, kwargs_mge)
             amps, sigmas = MGE_light_fitter.mge_fit(kwargs_lens_light, r_eff)
             kwargs_light = [{"amp": amps, "sigma": sigmas}]

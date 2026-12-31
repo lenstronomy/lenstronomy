@@ -9,6 +9,8 @@ from lenstronomy.ImSim.image_model import ImageModel
 from lenstronomy.Data.pixel_grid import PixelGrid
 from lenstronomy.Data.psf import PSF
 from lenstronomy.ImSim.Numerics.numerics import Numerics
+from lenstronomy.ImSim.Numerics.numerics_subframe import NumericsSubFrame
+import lenstronomy.Util.simulation_util as sim_util
 
 
 class TestNumerics(object):
@@ -622,6 +624,32 @@ class TestRaise(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             Numerics(pixel_grid=pixel_grid, psf=psf_class, compute_mode="adaptive")
+
+
+def test_flux_evaluate_indexes_off_diagonal():
+    kwargs_data = sim_util.data_configure_simple(40, 0.1)
+    pixel_grid = PixelGrid(
+        nx=40,
+        ny=40,
+        transform_pix2angle=kwargs_data["transform_pix2angle"],
+        ra_at_xy_0=kwargs_data["ra_at_xy_0"],
+        dec_at_xy_0=kwargs_data["dec_at_xy_0"],
+    )
+    flux_evaluate_indexes = np.zeros((40, 40), dtype=bool)
+    flux_evaluate_indexes[8:24, 20:36] = True
+    images = []
+    for indexes in [None, flux_evaluate_indexes]:
+        numerics = NumericsSubFrame(
+            pixel_grid=pixel_grid,
+            psf=PSF("NONE"),
+            compute_mode="regular",
+            supersampling_factor=2,
+            flux_evaluate_indexes=indexes,
+        )
+        x, y = numerics.coordinates_evaluate
+        flux = np.exp(-((x - 0.9) ** 2) - (y + 0.4) ** 2)
+        images.append(numerics.re_size_convolve(flux))
+    npt.assert_allclose(images[1], images[0] * flux_evaluate_indexes)
 
 
 if __name__ == "__main__":

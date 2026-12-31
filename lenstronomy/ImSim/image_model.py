@@ -700,7 +700,6 @@ class ImageModel(object):
             kwargs_extinction=kwargs_extinction,
             kwargs_special=kwargs_special,
         )
-        print(extinction, "test extinction")
         extinction_array = np.ones_like(ra_grid) * extinction
         extinction = (
             self.ImageNumerics.re_size_convolve(extinction_array, unconvolved=True)
@@ -767,7 +766,9 @@ class ImageModel(object):
         :return: no return. Class is updated.
         """
         self.Data = data_class
-        self.ImageNumerics._PixelGrid = data_class
+        self.ImageNumerics = NumericsSubFrame(
+            pixel_grid=self.Data, psf=self.PSF, **self._kwargs_numerics
+        )
 
     @property
     def num_data_evaluate(self):

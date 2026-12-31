@@ -617,6 +617,16 @@ class TestPointSourceImage(object):
         self.kwargs_ps[1].update({"ra_image": [1.1], "dec_image": [0.9]})
         npt.assert_allclose(error_map, image_model._error_map_psf([], self.kwargs_ps))
 
+    def test_update_data(self):
+        image_model = self.image_model(self.kwargs_data)
+        self.kwargs_data["ra_at_xy_0"] -= 0.7
+        image_model.update_data(ImageData(**self.kwargs_data))
+        kwargs = {"kwargs_lens_light": self.kwargs_light, "kwargs_ps": self.kwargs_ps}
+        npt.assert_allclose(
+            image_model.image(**kwargs),
+            self.image_model(self.kwargs_data).image(**kwargs),
+        )
+
 
 if __name__ == "__main__":
     pytest.main()

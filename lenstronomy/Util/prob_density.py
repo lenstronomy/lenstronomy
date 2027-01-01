@@ -49,7 +49,7 @@ class SkewGaussian(object):
         """
         skw_23 = np.abs(skw) ** (2.0 / 3)
         delta2 = skw_23 * np.pi / 2 / (skw_23 + ((4 - np.pi) / 2) ** (2.0 / 3))
-        return np.sqrt(delta2) * skw / np.abs(skw)
+        return np.sqrt(delta2) * np.sign(skw)
 
     def _alpha_delta(self, delta):
         """

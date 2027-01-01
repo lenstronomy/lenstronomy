@@ -885,7 +885,7 @@ def test_hessian_z1z2_off_diagonal():
         * (bkg.T_xy(z_d, z2) / bkg.T_xy(z1, z2))
     )
     hessian = lens_model.hessian_z1z2(z1, z2, 0.5, -0.8, kwargs)
-    hessian_sie = np.array(LensModel(["SIE"]).hessian(0.5, -0.8, kwargs))
+    hessian_sie = np.array(LensModel(["SIE"]).hessian(0.5, -0.8, kwargs, diff=1e-6))
     npt.assert_allclose(hessian, hessian_sie * factor, atol=1e-6)
 
 

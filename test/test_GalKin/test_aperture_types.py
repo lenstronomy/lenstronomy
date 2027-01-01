@@ -318,6 +318,36 @@ class TestApertureTypesSample(object):
         assert out.shape == (ifu_shells.num_segments,)
         assert_allclose(out, [0.353553, 0.790569, 1.305129], rtol=1e-3)
 
+    def test_bins_match_aperture_select(self):
+        # grid bins must select the same region as aperture_select for rotated or
+        # off-center apertures
+        apertures = [
+            aperture_types.Frame(
+                width_outer=2.0,
+                width_inner=1.0,
+                center_ra=0.3,
+                center_dec=-0.2,
+                angle=np.deg2rad(30.0),
+                delta_pix=0.05,
+            ),
+            aperture_types.Shell(
+                r_in=0.33, r_out=1.03, center_ra=0.4, center_dec=-0.3, delta_pix=0.05
+            ),
+            aperture_types.IFUShells(
+                np.array([0.0, 0.33, 0.71, 1.03]),
+                center_ra=0.4,
+                center_dec=-0.3,
+                delta_pix=0.05,
+            ),
+        ]
+        for aperture in apertures:
+            xs, ys = aperture.aperture_sample(1)
+            for x, y, b in zip(xs.ravel(), ys.ravel(), aperture.bins.ravel()):
+                selected, i = aperture.aperture_select(x, y)
+                assert selected == (b >= 0)
+                if selected:
+                    assert i == b
+
     def test_ifu_binned(self):
         # create IFUBinned with 2x2 grid and bins
         bins = np.array([[0, 1], [2, -1]])

@@ -124,5 +124,16 @@ class TestImageLikelihood(object):
         npt.assert_almost_equal(delta_log, 2, decimal=1)
 
 
+def test_kde_prior_special_and_extinction():
+    np.random.seed(42)
+    samples = np.random.normal(1, 0.1, 1000)
+    prior = PriorLikelihood(prior_special_kde=[["source_size", samples]])
+    logL = [prior.logL(kwargs_special={"source_size": x}) for x in [1, 1.3]]
+    npt.assert_allclose(logL[1] - logL[0], -4.5, atol=1)
+    prior = PriorLikelihood(prior_extinction_kde=[[0, "amp", samples]])
+    logL = [prior.logL(kwargs_extinction=[{"amp": x}]) for x in [1, 1.3]]
+    npt.assert_allclose(logL[1] - logL[0], -4.5, atol=1)
+
+
 if __name__ == "__main__":
     pytest.main()

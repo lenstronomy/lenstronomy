@@ -440,6 +440,21 @@ def test_degrade_kernel():
         npt.assert_almost_equal(np.sum(kernel_degraded), amp, decimal=8)
 
 
+@pytest.mark.parametrize(
+    "n_kernel, degrading_factor, n_low", [(15, 5, 3), (17, 5, 5), (23, 7, 5)]
+)
+def test_degrade_kernel_odd_factor_size(n_kernel, degrading_factor, n_low):
+    # kernels that are not a multiple of the (odd) degrading factor in size
+    x_grid, y_grid = util.make_grid(n_kernel, 1.0)
+    flux = gaussian.function(x_grid, y_grid, amp=1, sigma=3)
+    kernel_super = util.array2image(flux) / np.sum(flux)
+    kernel_degraded = kernel_util.degrade_kernel(kernel_super, degrading_factor)
+    assert kernel_degraded.shape == (n_low, n_low)
+    npt.assert_almost_equal(np.sum(kernel_degraded), 1, decimal=8)
+    npt.assert_almost_equal(kernel_degraded, kernel_degraded.T, decimal=12)
+    npt.assert_almost_equal(kernel_degraded, kernel_degraded[::-1, ::-1], decimal=12)
+
+
 def test_match_kernel_sixe():
     image = np.ones((21, 21))
     size = 11

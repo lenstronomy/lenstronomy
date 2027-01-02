@@ -129,6 +129,22 @@ class TestSinglePlaneLOSFlexion(object):
         npt.assert_almost_equal(delta_x_minimal, delta_x, decimal=8)
         npt.assert_almost_equal(delta_y_minimal, delta_y, decimal=8)
 
+    def test_hessian_rotation(self):
+        kwargs = [self.kwargs, dict(self.los_kwargs, omega_os=0.1, omega_los=0.1)]
+        x, y, delta = 1.3, 0.7, 1e-4
+        for model in [self.lensModel_los, self.lensModel_minimal]:
+            x_right, y_right = model.alpha(x + delta, y, kwargs)
+            x_left, y_left = model.alpha(x - delta, y, kwargs)
+            x_up, y_up = model.alpha(x, y + delta, kwargs)
+            x_down, y_down = model.alpha(x, y - delta, kwargs)
+            f_diff = [
+                (x_right - x_left) / (2 * delta),
+                (x_up - x_down) / (2 * delta),
+                (y_right - y_left) / (2 * delta),
+                (y_up - y_down) / (2 * delta),
+            ]
+            npt.assert_almost_equal(model.hessian(x, y, kwargs), f_diff, decimal=7)
+
     def test_mass_2d(self):
         mass_kwargs = {"amp": 1.0, "sigma": 2.0, "center_x": 0.0, "center_y": 0.0}
 
